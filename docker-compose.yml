@@ -1,0 +1,16 @@
+# Juice Shop, pinned and sandboxed. Reachable only from this machine.
+#   docker compose up -d                     start
+#   docker compose up -d --force-recreate    reset (fresh database)
+#   docker compose down                      stop
+services:
+  juice:
+    image: bkimminich/juice-shop:v20.2.0@sha256:8739101ade29358abb5469ee66ae78e582c97ed0a5543a4ad102e5fa5193526b
+    command: ["-r", "/sandbox/sandbox.cjs", "/juice-shop/build/app.js"]
+    environment:
+      JUICE_BIND: 0.0.0.0
+      # Chatbot pointed at a dead port: no LLM calls out of the shop.
+      NODE_CONFIG: '{"application":{"chatBot":{"llmApiUrl":"http://127.0.0.1:9/v1"}}}'
+    volumes:
+      - ./scripts/sandbox.cjs:/sandbox/sandbox.cjs:ro
+    ports:
+      - "127.0.0.1:${JUICE_PORT:-3000}:3000"
