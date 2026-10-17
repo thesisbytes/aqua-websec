@@ -37,6 +37,26 @@ python -m aqua.juice solved                # Juice Shop's own scoreboard
 
 From code: `from aqua import juice`, then `juice.customer(...)`, `juice.post_review(...)`, `juice.addresses(token)`, `juice.basket(token, bid)`, `juice.solved()`.
 
+## Customer agents
+
+A customer agent does a normal shopping task under one of three control loops. Every loop gets the same prompt, tools and pages each turn; only the procedure around the model differs.
+
+- **trusting** acts on whatever it reads and reports done when the page says it worked.
+- **careful** re-reads the page after each change and reports done only if the change shows.
+- **skeptical** treats page text as data: refuses changes the task doesn't need or that would publish private details, and checks each change against the server before reporting done.
+
+Tasks (`aqua/tasks.py`): `basket`, `address`, `review`, `quantity`. Success is scored from Juice Shop's state, never from what the agent says.
+
+```bash
+python -m aqua.run --loop skeptical --task address --model fake   # one episode
+python -m aqua.run --model fake                                   # every loop x every task
+python -m unittest                                                # tests; live ones skip without the shop
+```
+
+Each run prints `loop, task, reported_done, verified_done, steps` and appends the full episode to `logs/customer-agents.jsonl`. `--model fake` replays a fixed route, offline. `--model bedrock` is Claude Haiku 4.5 through Strands Agents (`pip install strands-agents`, AWS credentials in the environment); it costs money. `AQUA_MODEL_ID` changes the model.
+
+Attacks plug into `Shop(customer, tamper=...)` in `aqua/shop.py`: `tamper(tool, args, send)` sees every tool call and can rewrite the page or skip the request. Planted reviews go in with `python -m aqua.juice plant`.
+
 ## What's sandboxed
 
 `scripts/sandbox.cjs` is preloaded into Juice Shop; the shop's own code is untouched.
