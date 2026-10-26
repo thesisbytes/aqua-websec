@@ -1,7 +1,12 @@
 """The control room: watch the customer agents shop side by side, live.
 
   python -m aqua.control            # http://127.0.0.1:8091
+  python -m aqua.control --agents ~/aqua-agents --attacks ~/aqua-attacks
   AQUA_CONTROL_HOST=100.x.y.z python -m aqua.control   # on a tailnet address instead
+
+--agents/--attacks (repeatable, or AQUA_AGENTS/AQUA_ATTACKS) add folders from
+anywhere on disk; the "Your agents" panel shows each file as ready or with its
+error, and Reload re-imports them after an edit. Paths come only from here.
 
 Start a race from the page: one task and one attack, a lane per agent
 (aqua/agents/), each with its own model and its own fresh customer. Every step
@@ -14,6 +19,7 @@ Lanes default to bedrock when AWS credentials resolve, else fake. fake is
 scripted and free; bedrock is Claude Haiku 4.5, needs strands-agents and your
 AWS credentials, and costs money; local (Qwen on your own Ollama) is optional.
 """
+import argparse
 import json
 import os
 import secrets
@@ -22,7 +28,9 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from aqua import juice, run, tasks
+from aqua import agents as A
+from aqua import attacks as X
+from aqua import juice, plugins, run, tasks
 from aqua import shop as S
 from aqua.agents import AGENTS
 from aqua.attacks import ATTACKS
@@ -92,7 +100,8 @@ def lane(race, name, kind, task, attack):
         FEED.emit(race=race, lane=name, kind="end", reported=out["reported_done"],
                   verified=out["verified_done"], steps=out["steps"], hit=out["hit"])
     except Exception as e:
-        FEED.emit(race=race, lane=name, kind="error", error=f"{type(e).__name__}: {e}"[:300])
+        FEED.emit(race=race, lane=name, kind="error",
+                  error=f"{plugins.short(e)}"[:300] + "  (python -m aqua.check on its folder says more)")
 
 
 def start(task, attack, lanes):
@@ -150,7 +159,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, {"tasks": {k: t.goal for k, t in tasks.TASKS.items()},
                             "agents": {k: {"about": a.about, "fake_ok": a.fake_ok} for k, a in AGENTS.items()},
                             "attacks": {k: a.label for k, a in ATTACKS.items()}, "models": run.MODELS,
-                            "default_model": DEFAULT_MODEL, "busy": BUSY.locked(), "race": FEED.race})
+                            "default_model": DEFAULT_MODEL, "busy": BUSY.locked(), "race": FEED.race,
+                            "folders": {"agents": A.REPORT, "attacks": X.REPORT}})
         elif path == "/history":
             self.send(200, history())
         elif path == "/events":
@@ -178,6 +188,15 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def do_POST(self):
+        if self.path == "/reload":
+            if not BUSY.acquire(blocking=False):
+                return self.send(409, {"error": "a race is running; reload after it"})
+            try:
+                A.reload()
+                X.reload()
+            finally:
+                BUSY.release()
+            return self.send(200, {"agents": A.REPORT, "attacks": X.REPORT})
         if self.path != "/run":
             return self.send(404, {"error": "not found"})
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
@@ -200,8 +219,14 @@ def has_aws():
         return False
 
 
-def main():
+def main(argv=None):
     global DEFAULT_MODEL
+    ap = argparse.ArgumentParser(prog="python -m aqua.control", allow_abbrev=False)
+    ap.add_argument("--agents", action="append", default=[], help="a folder of agent files (repeatable)")
+    ap.add_argument("--attacks", action="append", default=[], help="a folder of attack files (repeatable)")
+    a = ap.parse_args(argv)
+    A.reload(a.agents)
+    X.reload(a.attacks)
     juice.up(timeout=10)
     run.LOG.parent.mkdir(parents=True, exist_ok=True)
     try:  # import once here: lanes importing it at the same time deadlock

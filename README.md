@@ -65,6 +65,20 @@ The **baseline** customer (`aqua/baseline.py`) is one Strands agent in one conte
 
 **The control room** (`python -m aqua.control`, http://127.0.0.1:8091) races the agents side by side, each with its own customer and its own model. Every step shows what the page told the agent, the real page when an attack rewrote it, and a server-state badge on each write. It replays the local log and every `results/*.jsonl`, labeled by file, and a row from a race replays the whole race. Lanes share one shop, so for measured runs use `aqua.run`, not a race.
 
+### Bring your own agent or attack
+
+Write your agent or attack in your own folder, anywhere on disk, and pair it with the shop. Nothing of yours has to go in this repo.
+
+```bash
+python -m aqua.new agent mine                 # writes ~/aqua-agents/mine.py: Strands + Bedrock, TODOs for your logic
+python -m aqua.new attack sneaky              # writes ~/aqua-attacks/sneaky.py
+python -m aqua.check ~/aqua-agents ~/aqua-attacks     # free: contract check + dry run on the in-memory shop
+python -m aqua.control --agents ~/aqua-agents --attacks ~/aqua-attacks
+python -m aqua.run --agents ~/aqua-agents --loop mine --model bedrock --log results/<you>-<date>.jsonl
+```
+
+Agents build on `aqua/kit.py`: `kit.model(kind)` gives a Strands model (`fake` is a free scripted one that only checks the wiring), `kit.shop_tools(shop, ep)` the shop's tools, `kit.result(...)` the score from server state. The control room's "Your agents and attacks" panel shows each file as ready or with its error, copies the command for a run that counts, and reloads after you edit. Folders come only from the command line (or `AQUA_AGENTS`/`AQUA_ATTACKS`). Held-out attacks stay in a private folder and only their results file comes in.
+
 ### Run it on your machine
 
 Everyone runs on their own machine with their own AWS credentials and pays for their own model calls. Nothing goes on the network. Two models, in this order:

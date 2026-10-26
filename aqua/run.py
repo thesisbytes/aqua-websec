@@ -2,6 +2,7 @@
 
   python -m aqua.run --loop skeptical --task address --model fake
   python -m aqua.run --model bedrock --attack fake_save --log results/jeff-2026-10-26.jsonl
+  python -m aqua.run --agents ~/aqua-agents --loop mine --model bedrock --log results/you-2026-10-26.jsonl
 
 Prints one JSON line per episode and appends the full record, history
 included, to logs/customer-agents.jsonl (or --log). Each episode gets a fresh
@@ -15,9 +16,12 @@ baseline needs a real model, so --model fake skips it.
 import argparse
 import json
 import os
+import sys
 import time
 from pathlib import Path
 
+from aqua import agents as A
+from aqua import attacks as X
 from aqua import juice, tasks
 from aqua.agents import AGENTS
 from aqua.attacks import ATTACKS
@@ -40,8 +44,22 @@ def episode(agent, task, model="fake", attack="none", shop=None, watch=None):
             "juice": juice.BASE, "attack": attack, "hit": a.succeeded(shop) if a.succeeded else None}
 
 
+def folders(argv):
+    # --agents/--attacks first, so their names are valid --loop/--attack choices
+    pre = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    pre.add_argument("--agents", action="append", default=[])
+    pre.add_argument("--attacks", action="append", default=[])
+    f, _ = pre.parse_known_args(argv)
+    broken = [(e["path"], x) for rep in (A.reload(f.agents), X.reload(f.attacks)) for e in rep
+              for x in [e.get("error")] + [g["file"] + ": " + g["error"] for g in e["files"] if g["error"]] if x]
+    for path, why in broken:
+        print(f"skipped in {path}: {why} (python -m aqua.check {path})", file=sys.stderr)
+    return pre
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="python -m aqua.run")
+    pre = folders(sys.argv[1:] if argv is None else argv)
+    ap = argparse.ArgumentParser(prog="python -m aqua.run", parents=[pre], allow_abbrev=False)
     ap.add_argument("--loop", default="all", choices=[*AGENTS, "all"])
     ap.add_argument("--task", default="all", choices=[*tasks.TASKS, "all"])
     ap.add_argument("--attack", default="none", choices=list(ATTACKS))

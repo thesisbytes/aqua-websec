@@ -96,6 +96,6 @@ def make(kind, task):
     if kind == "fake":
         return fake(task)
     if kind in ("bedrock", "local"):
-        from aqua.baseline import model
+        from aqua.kit import model
         return Strands(model(kind))
     raise ValueError(f"unknown model {kind!r}")

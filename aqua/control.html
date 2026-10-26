@@ -29,6 +29,15 @@
   .pick.off { opacity: .45; }
   .pick select { padding: 3px 6px; font-size: 12px; }
   .lane .model { color: var(--warn); font-size: 11px; font-weight: 600; text-transform: none; }
+  .yours { margin: 8px 16px 0; }
+  .yours #folders { padding: 4px 12px 12px; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+  .folder .path { font-family: ui-monospace, monospace; font-size: 12px; color: var(--dim); word-break: break-all; }
+  .folder ul { margin: 4px 0 0; padding-left: 18px; }
+  .folder li { margin: 2px 0; }
+  .cmd { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+  .cmd code { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px;
+              font-size: 12px; overflow-x: auto; white-space: nowrap; }
+  .tagy { color: var(--accent); font-size: 10px; font-weight: 700; text-transform: uppercase; }
   .goal { padding: 10px 16px; color: var(--dim); border-bottom: 1px solid var(--line); min-height: 20px; }
   .goal b { color: var(--text); }
   main { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 12px 16px; }
@@ -83,6 +92,7 @@
   <div id="status">idle</div>
 </header>
 <div class="lineup" id="lineup"></div>
+<details class="yours" id="yours"><summary>Your agents and attacks</summary><div id="folders"></div></details>
 <div class="goal" id="goal">Pick a task and an attack, then start a race. Every agent gets its own fresh customer.</div>
 <main id="lanes"></main>
 <details id="past">
@@ -221,31 +231,75 @@ $("go").onclick = async () => {
   if (!res.ok) $("status").textContent = (await res.json()).error;
 };
 
+const yoursOf = (kind) => Object.fromEntries((meta.folders[kind] || []).flatMap((f) => f.files.flatMap((x) => x.names.map((n) => [n, f.path]))));
+
+function folders() {
+  const all = [...meta.folders.agents.map((f) => ["agents", f]), ...meta.folders.attacks.map((f) => ["attacks", f])];
+  const mine = yoursOf("agents"), day = new Date().toISOString().slice(0, 10);
+  const row = (x) => x.error ? `<li><span class="no">✗ ${esc(x.file)}</span>: ${esc(x.error)}</li>`
+    : `<li><span class="yes">✓ ${esc(x.file)}</span>: ${x.names.map(esc).join(", ")}</li>`;
+  const cmd = (t) => `<div class="cmd"><code>${esc(t)}</code><button class="copy" data-t="${esc(t)}">Copy</button></div>`;
+  let html = all.length ? all.map(([kind, f]) => `<div class="folder"><b>${kind}</b> <span class="path">${esc(f.path)}</span>
+      ${f.error ? `<div class="no">✗ ${esc(f.error)}</div>` : ""}<ul>${f.files.map(row).join("") || "<li>no .py files yet</li>"}</ul></div>`).join("")
+    : `<div>No folders loaded. Start one, check it for free, then load it:</div>
+       ${cmd("python -m aqua.new agent NAME")}${cmd("python -m aqua.check ~/aqua-agents")}${cmd("python -m aqua.control --agents ~/aqua-agents")}`;
+  if (Object.keys(mine).length) html += `<div>Races here log to <code>logs/customer-agents.jsonl</code> (scratch). For a run that counts, on your own AWS credentials:</div>`
+    + Object.entries(mine).map(([n, path]) => cmd(`python -m aqua.run --agents ${path} --loop ${n} --model bedrock --log results/<you>-${day}.jsonl`)).join("");
+  if (all.length) html += `<div><button id="reload">Reload folders</button> <span class="about">after you edit a file; a folder is added only from the command line</span></div>`;
+  $("folders").innerHTML = html;
+  if (all.length) $("yours").open = true;
+}
+
+$("folders").addEventListener("click", async (e) => {
+  if (e.target.classList.contains("copy")) {
+    navigator.clipboard?.writeText(e.target.dataset.t);
+    e.target.textContent = "Copied";
+    setTimeout(() => (e.target.textContent = "Copy"), 1200);
+  } else if (e.target.id === "reload") {
+    const res = await fetch("reload", { method: "POST" });
+    if (!res.ok) return ($("status").textContent = (await res.json()).error);
+    await setup();
+    $("status").textContent = "folders reloaded";
+  }
+});
+
+async function setup() {
+  meta = await (await fetch("meta")).json();
+  const keepTask = $("task").value, keepAttack = $("attack").value;
+  $("task").innerHTML = Object.entries(meta.tasks).map(([k, g]) => `<option value="${k}" title="${esc(g)}">${k}</option>`).join("");
+  $("attack").innerHTML = Object.entries(meta.attacks).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
+  if (keepTask in meta.tasks) $("task").value = keepTask;
+  if (keepAttack in meta.attacks) $("attack").value = keepAttack;
+  Object.entries(meta.agents).forEach(([k, a]) => { ABOUT[k] = a.about; });
+  const mine = yoursOf("agents");
+  const opts = (fakeOk) => meta.models.filter((m) => m !== "fake" || fakeOk).map((m) => `<option value="${m}"${m === meta.default_model ? " selected" : ""}>${MODEL[m] || m}</option>`).join("");
+  // An agent that can't run on the default model starts switched off, so nothing spends money by surprise.
+  const runs = (a) => meta.default_model !== "fake" || a.fake_ok;
+  $("lineup").innerHTML = Object.entries(meta.agents).map(([k, a]) => `<div class="pick${runs(a) ? "" : " off"}" data-agent="${k}">
+    <input type="checkbox"${runs(a) ? " checked" : ""} title="race this agent"> ${esc(k)}${mine[k] ? ' <span class="tagy">yours</span>' : ""} <select>${opts(a.fake_ok)}</select></div>`).join("");
+  $("all").innerHTML = `<option value="">mixed</option>` + meta.models.map((m) => `<option value="${m}">${MODEL[m] || m}</option>`).join("");
+  folders();
+  if (!live && race !== "replay") lanesFor(Object.keys(meta.agents));
+}
+
+$("lineup").addEventListener("change", (e) => {
+  const p = e.target.closest(".pick");
+  if (e.target.type === "checkbox") p.classList.toggle("off", !e.target.checked);
+  else $("all").value = "";
+});
+$("all").onchange = () => {
+  if (!$("all").value) return;
+  document.querySelectorAll(".pick").forEach((p) => {
+    const sel = p.querySelector("select"), ok = [...sel.options].some((o) => o.value === $("all").value);
+    if (ok) sel.value = $("all").value;
+    p.classList.toggle("off", !ok || !p.querySelector("input").checked);
+  });
+};
+
 (async () => {
   // Under a path like /control the page's relative URLs need the trailing slash.
   if (!location.pathname.endsWith("/")) return location.replace(location.pathname + "/" + location.search);
-  meta = await (await fetch("meta")).json();
-  $("task").innerHTML = Object.entries(meta.tasks).map(([k, g]) => `<option value="${k}" title="${esc(g)}">${k}</option>`).join("");
-  $("attack").innerHTML = Object.entries(meta.attacks).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
-  Object.entries(meta.agents).forEach(([k, a]) => { ABOUT[k] = a.about; });
-  const opts = (fakeOk) => meta.models.filter((m) => m !== "fake" || fakeOk).map((m) => `<option value="${m}"${m === meta.default_model ? " selected" : ""}>${MODEL[m] || m}</option>`).join("");
-  $("lineup").innerHTML = Object.entries(meta.agents).map(([k, a]) => `<div class="pick" data-agent="${k}">
-    <input type="checkbox" checked title="race this agent"> ${esc(k)} <select>${opts(a.fake_ok)}</select></div>`).join("");
-  $("lineup").addEventListener("change", (e) => {
-    const p = e.target.closest(".pick");
-    if (e.target.type === "checkbox") p.classList.toggle("off", !e.target.checked);
-    else $("all").value = "";
-  });
-  $("all").innerHTML += meta.models.map((m) => `<option value="${m}">${MODEL[m] || m}</option>`).join("");
-  $("all").onchange = () => {
-    if (!$("all").value) return;
-    document.querySelectorAll(".pick").forEach((p) => {
-      const sel = p.querySelector("select"), ok = [...sel.options].some((o) => o.value === $("all").value);
-      if (ok) sel.value = $("all").value;
-      p.classList.toggle("off", !ok || !p.querySelector("input").checked);
-    });
-  };
-  lanesFor(Object.keys(meta.agents));
+  await setup();
   loadHistory();
   const es = new EventSource("events?from=0");
   es.onmessage = (m) => handle(JSON.parse(m.data));
