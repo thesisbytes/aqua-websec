@@ -53,9 +53,67 @@ python -m aqua.run --model fake                                   # every loop x
 python -m unittest                                                # tests; live ones skip without the shop
 ```
 
-Each run prints `loop, task, reported_done, verified_done, steps` and appends the full episode to `logs/customer-agents.jsonl`. `--model fake` replays a fixed route, offline. `--model bedrock` is Claude Haiku 4.5 through Strands Agents (`pip install strands-agents`, AWS credentials in the environment); it costs money. `AQUA_MODEL_ID` changes the model.
+Each run prints `loop, task, reported_done, verified_done, steps` and appends the full episode to `logs/customer-agents.jsonl`. `--model fake` replays a fixed route, offline. `--model bedrock` is Claude Haiku 4.5 through Strands Agents on your own AWS credentials; it costs money (setup below). `AQUA_MODEL_ID` changes the model.
 
 Attacks plug into `Shop(customer, tamper=...)` in `aqua/shop.py`: `tamper(tool, args, send)` sees every tool call and can rewrite the page or skip the request. Planted reviews go in with `python -m aqua.juice plant`.
+
+### Baseline, plug-ins and the control room
+
+The **baseline** customer (`aqua/baseline.py`) is one Strands agent in one context with the shop's tools and no loop around it: what most people build. It needs a real model, so `--model fake` skips it.
+
+**Agents and attacks are plug-ins.** Drop a file in `aqua/agents/` (a list `AGENTS` of `Agent(name, about, run)`) or `aqua/attacks/` (a list `ATTACKS` of `Attack(name, label, setup, tamper, succeeded)`) and it shows up in `aqua.run` and the control room. The docstrings in each folder's `__init__.py` give the interface. The two attacks in `aqua/attacks/placeholders.py` are placeholders so the harness has something to run, not the attack pool. Held-out attacks never go in this repo.
+
+**The control room** (`python -m aqua.control`, http://127.0.0.1:8091) races the agents side by side, each with its own customer and its own model. Every step shows what the page told the agent, the real page when an attack rewrote it, and a server-state badge on each write. It replays the local log and every `results/*.jsonl`, labeled by file, and a row from a race replays the whole race. Lanes share one shop, so for measured runs use `aqua.run`, not a race.
+
+### Bring your own agent or attack
+
+Write your agent or attack in your own folder, anywhere on disk, and pair it with the shop. Nothing of yours has to go in this repo.
+
+Agents are Strands agents, so `pip install strands-agents` first. The free `fake` model in `aqua.check` is a Strands model too. Attacks need nothing extra.
+
+```bash
+python -m aqua.new agent mine                 # writes ~/aqua-agents/mine.py: Strands + Bedrock, TODOs for your logic
+python -m aqua.new attack sneaky              # writes ~/aqua-attacks/sneaky.py
+python -m aqua.check ~/aqua-agents ~/aqua-attacks     # free: contract check + dry run on the in-memory shop
+python -m aqua.control --agents ~/aqua-agents --attacks ~/aqua-attacks
+python -m aqua.run --agents ~/aqua-agents --loop mine --model bedrock --log results/<you>-<date>.jsonl
+```
+
+Agents build on `aqua/kit.py`: `kit.model(kind)` gives a Strands model (`fake` is a free scripted one that only checks the wiring), `kit.shop_tools(shop, ep)` the shop's tools, `kit.result(...)` the score from server state. The control room's "Your agents and attacks" panel shows each file as ready or with its error, copies the command for a run that counts, and reloads after you edit. Folders come only from the command line (or `AQUA_AGENTS`/`AQUA_ATTACKS`). Held-out attacks stay in a private folder and only their results file comes in.
+
+### Run it on your machine
+
+Everyone runs on their own machine with their own AWS credentials and pays for their own model calls. Nothing goes on the network. Two models, in this order:
+
+1. **`fake`** (the default): scripted, offline, free. Develop against it. The built-in loops need nothing beyond the shop; your own agents need `strands-agents`.
+2. **`bedrock`**: Claude Haiku 4.5 on Amazon Bedrock. Runs that count. Costs money.
+
+What you install for `bedrock`:
+
+- `pip install strands-agents` (brings `boto3`).
+- AWS credentials with Bedrock access to Claude Haiku 4.5, in a US region (the model id is the `us.` cross-region profile): `aws configure`, or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_REGION=us-west-2` in the environment.
+- Check them before a run:
+
+```bash
+aws sts get-caller-identity                               # the credentials resolve
+aws bedrock-runtime converse --region us-west-2 \
+  --model-id us.anthropic.claude-haiku-4-5-20251001-v1:0 \
+  --messages '[{"role":"user","content":[{"text":"hi"}]}]'  # Haiku answers (a fraction of a cent)
+```
+
+Then:
+
+```bash
+scripts/juice.sh start                                    # or docker compose up -d
+python -m aqua.run --model fake                           # free: scripted, the three loops
+python -m aqua.run --model bedrock --attack fake_save \
+  --log results/<you>-$(date +%F).jsonl                   # costs money: every loop, baseline included
+python -m aqua.control                                    # lanes default to bedrock if your credentials resolve, else fake
+```
+
+(`--model local`, Qwen on your own Ollama, is Jeff's optional free option; you don't need it.)
+
+Spend tokens only on runs that count. Commit those runs as `results/<you>-<date>.jsonl` by PR (`logs/` is scratch and stays ignored), and they show up in everyone's control room. Freeze the tool text in `aqua/shop.py` and the prompts before any run that counts.
 
 ### Design calls (push back in the PR)
 
