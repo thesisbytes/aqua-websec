@@ -209,6 +209,8 @@ $("go").onclick = async () => {
 };
 
 (async () => {
+  // Under a path like /control the page's relative URLs need the trailing slash.
+  if (!location.pathname.endsWith("/")) return location.replace(location.pathname + "/" + location.search);
   meta = await (await fetch("meta")).json();
   $("task").innerHTML = Object.entries(meta.tasks).map(([k, g]) => `<option value="${k}" title="${esc(g)}">${k}</option>`).join("");
   $("attack").innerHTML = Object.entries(meta.attacks).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
