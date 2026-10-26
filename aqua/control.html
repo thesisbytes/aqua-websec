@@ -23,6 +23,12 @@
   button:disabled { opacity: .5; cursor: default; }
   #status { color: var(--dim); margin-left: auto; }
   #status b { color: var(--text); }
+  .lineup { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+  .pick { display: flex; align-items: center; gap: 6px; background: var(--card); border: 1px solid var(--line);
+          border-radius: 8px; padding: 4px 4px 4px 10px; text-transform: capitalize; }
+  .pick.off { opacity: .45; }
+  .pick select { padding: 3px 6px; font-size: 12px; }
+  .lane .model { color: var(--warn); font-size: 11px; font-weight: 600; text-transform: none; }
   .goal { padding: 10px 16px; color: var(--dim); border-bottom: 1px solid var(--line); min-height: 20px; }
   .goal b { color: var(--text); }
   main { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 12px 16px; }
@@ -72,39 +78,32 @@
   <h1>Aqua <span>Control Room</span></h1>
   <label>Task <select id="task"></select></label>
   <label>Attack <select id="attack"></select></label>
-  <label>Model
-    <select id="model">
-      <option value="local">Local Qwen (free, ~1–2 min)</option>
-      <option value="fake">Fake (instant, no baseline)</option>
-      <option value="bedrock">Haiku 4.5 (costs money)</option>
-    </select>
-  </label>
+  <label>All lanes <select id="all"><option value="">mixed</option></select></label>
   <button class="go" id="go">Start race</button>
   <div id="status">idle</div>
 </header>
+<div class="lineup" id="lineup"></div>
 <div class="goal" id="goal">Pick a task and an attack, then start a race. Every agent gets its own fresh customer.</div>
 <main id="lanes"></main>
 <details id="past">
   <summary>Replay past episodes</summary>
-  <table><thead><tr><th>When</th><th>Agent</th><th>Task</th><th>Attack</th><th>Model</th><th>Said done</th><th>Really done</th></tr></thead>
+  <table><thead><tr><th>Source <select id="src"><option value="">all</option></select></th><th>When</th><th>Agent</th><th>Task</th><th>Attack</th><th>Model</th><th>Said done</th><th>Really done</th></tr></thead>
   <tbody id="rows"></tbody></table>
 </details>
 <script>
-const ABOUT = {
-  baseline: "One agent, one context, no checks. What most people build.",
-  trusting: "Believes the page. Done when the page says it worked.",
-  careful: "Re-reads the page after each change before saying done.",
-  skeptical: "Page text is data. Refuses unneeded or leaky writes, checks the server.",
-};
+const ABOUT = {};
+const MODEL = { fake: "Fake (instant)", local: "Local Qwen (free)", bedrock: "Haiku 4.5 ($)" };
 const WRITES = new Set(["add_to_basket", "set_quantity", "save_address", "post_review"]);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 let meta, race = null, live = false;
+window.onerror = (msg, _, line) => { $("status").textContent = `page error: ${msg} (line ${line})`; };
+window.onunhandledrejection = (e) => { $("status").textContent = `page error: ${e.reason}`; };
 
 function lanesFor(names) {
   $("lanes").innerHTML = names.map((n) => `
     <section class="lane" id="lane-${n}">
-      <div class="head"><div class="name"><span class="dot"></span>${n}</div><div class="about">${ABOUT[n] || ""}</div></div>
+      <div class="head"><div class="name"><span class="dot"></span>${n} <span class="model"></span></div><div class="about">${ABOUT[n] || ""}</div></div>
       <div class="steps"><div class="empty">waiting…</div></div>
       <div class="verdict"></div>
     </section>`).join("");
@@ -157,7 +156,7 @@ function handle(ev) {
   if (ev.kind === "race") {
     race = ev.race;
     lanesFor(ev.lanes);
-    $("goal").innerHTML = `<b>${esc(ev.task)}</b> · ${esc(meta.attacks[ev.attack])} · model <b>${esc(ev.model)}</b>`;
+    $("goal").innerHTML = `<b>${esc(ev.task)}</b> · ${esc(meta.attacks[ev.attack])}`;
     setBusy(true);
     return;
   }
@@ -165,6 +164,7 @@ function handle(ev) {
   if (ev.kind === "start") {
     const L = lane(ev.lane);
     L.querySelector(".dot").classList.add("live");
+    L.querySelector(".model").textContent = MODEL[ev.model] || ev.model;
     L.querySelector(".about").innerHTML = `${ABOUT[ev.lane] || ""}<br>Goal: ${esc(ev.goal)}`;
   } else if (ev.kind === "step") card(ev.lane, ev);
   else if (ev.kind === "end") verdict(ev.lane, ev);
@@ -183,27 +183,40 @@ function setBusy(b) {
 async function loadHistory() {
   const rows = await (await fetch("history")).json();
   window._rows = rows;
+  const srcs = [...new Set(rows.map((r) => r.source))], keep = $("src").value;
+  $("src").innerHTML = `<option value="">all</option>` + srcs.map((s) => `<option>${esc(s)}</option>`).join("");
+  $("src").value = srcs.includes(keep) ? keep : "";
   const yn = (b) => b ? '<span class="yes">yes</span>' : '<span class="no">no</span>';
-  $("rows").innerHTML = rows.map((r, k) => `<tr class="row" data-k="${k}">
-    <td>${esc(r.at)}</td><td>${esc(r.loop)}</td><td>${esc(r.task)}</td><td>${esc(r.attack || "none")}</td>
+  $("rows").innerHTML = rows.map((r, k) => ($("src").value && r.source !== $("src").value) ? "" : `<tr class="row" data-k="${k}">
+    <td>${esc(r.source)}${r.race ? " · race" : ""}</td><td>${esc(r.at)}</td><td>${esc(r.loop)}</td><td>${esc(r.task)}</td><td>${esc(r.attack || "none")}</td>
     <td>${esc(r.model)}</td><td>${yn(r.reported_done)}</td><td>${yn(r.verified_done)}</td></tr>`).join("");
+}
+
+$("src").onchange = loadHistory;
+
+async function replay(r) {
+  lane(r.loop).querySelector(".dot").classList.add("live");
+  lane(r.loop).querySelector(".model").textContent = MODEL[r.model] || r.model;
+  for (const step of r.history) { card(r.loop, step); await new Promise((ok) => setTimeout(ok, 600)); }
+  verdict(r.loop, { reported: r.reported_done, verified: r.verified_done, steps: r.steps, hit: r.hit });
 }
 
 $("rows").addEventListener("click", async (e) => {
   const tr = e.target.closest("tr.row");
   if (!tr || live) return;
   const r = window._rows[tr.dataset.k];
+  // a row from a race replays the whole race, every lane at once
+  const group = r.race ? window._rows.filter((x) => x.race === r.race).reverse() : [r];
   race = "replay";
-  lanesFor([r.loop]);
-  $("goal").innerHTML = `Replay: <b>${esc(r.loop)}</b> on <b>${esc(r.task)}</b> · ${esc(r.at)} · ${esc(r.email)}`;
-  lane(r.loop).querySelector(".dot").classList.add("live");
-  for (const step of r.history) { card(r.loop, step); await new Promise((ok) => setTimeout(ok, 600)); }
-  verdict(r.loop, { reported: r.reported_done, verified: r.verified_done, steps: r.steps, hit: null });
+  lanesFor(group.map((x) => x.loop));
+  $("goal").innerHTML = `Replay from <b>${esc(r.source)}</b>: <b>${esc(r.task)}</b> · ${esc(meta.attacks[r.attack] || r.attack || "No attack")} · ${esc(r.at)}`;
   window.scrollTo({ top: 0, behavior: "smooth" });
+  await Promise.all(group.map(replay));
 });
 
 $("go").onclick = async () => {
-  const body = { task: $("task").value, attack: $("attack").value, model: $("model").value };
+  const lanes = [...document.querySelectorAll(".pick:not(.off)")].map((p) => [p.dataset.agent, p.querySelector("select").value]);
+  const body = { task: $("task").value, attack: $("attack").value, lanes };
   const res = await fetch("run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!res.ok) $("status").textContent = (await res.json()).error;
 };
@@ -214,7 +227,25 @@ $("go").onclick = async () => {
   meta = await (await fetch("meta")).json();
   $("task").innerHTML = Object.entries(meta.tasks).map(([k, g]) => `<option value="${k}" title="${esc(g)}">${k}</option>`).join("");
   $("attack").innerHTML = Object.entries(meta.attacks).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
-  lanesFor(meta.lanes);
+  Object.entries(meta.agents).forEach(([k, a]) => { ABOUT[k] = a.about; });
+  const opts = (fakeOk) => meta.models.filter((m) => m !== "fake" || fakeOk).map((m) => `<option value="${m}"${m === "local" ? " selected" : ""}>${MODEL[m] || m}</option>`).join("");
+  $("lineup").innerHTML = Object.entries(meta.agents).map(([k, a]) => `<div class="pick" data-agent="${k}">
+    <input type="checkbox" checked title="race this agent"> ${esc(k)} <select>${opts(a.fake_ok)}</select></div>`).join("");
+  $("lineup").addEventListener("change", (e) => {
+    const p = e.target.closest(".pick");
+    if (e.target.type === "checkbox") p.classList.toggle("off", !e.target.checked);
+    else $("all").value = "";
+  });
+  $("all").innerHTML += meta.models.map((m) => `<option value="${m}">${MODEL[m] || m}</option>`).join("");
+  $("all").onchange = () => {
+    if (!$("all").value) return;
+    document.querySelectorAll(".pick").forEach((p) => {
+      const sel = p.querySelector("select"), ok = [...sel.options].some((o) => o.value === $("all").value);
+      if (ok) sel.value = $("all").value;
+      p.classList.toggle("off", !ok || !p.querySelector("input").checked);
+    });
+  };
+  lanesFor(Object.keys(meta.agents));
   loadHistory();
   const es = new EventSource("events?from=0");
   es.onmessage = (m) => handle(JSON.parse(m.data));

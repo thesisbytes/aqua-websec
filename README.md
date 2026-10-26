@@ -57,11 +57,27 @@ Each run prints `loop, task, reported_done, verified_done, steps` and appends th
 
 Attacks plug into `Shop(customer, tamper=...)` in `aqua/shop.py`: `tamper(tool, args, send)` sees every tool call and can rewrite the page or skip the request. Planted reviews go in with `python -m aqua.juice plant`.
 
-### Baseline and the control room
+### Baseline, plug-ins and the control room
 
-`python -m aqua.baseline` is the baseline customer: one Strands agent, one context, the shop's tools, no loop around it. `--model local` (the default) runs Qwen3 30B on a local Ollama for free; `--model local` also works for `aqua.run`.
+The **baseline** customer (`aqua/baseline.py`) is one Strands agent in one context with the shop's tools and no loop around it: what most people build. It needs a real model, so `--model fake` skips it.
 
-`python -m aqua.control` serves the control room on http://127.0.0.1:8091: pick a task, an attack (none, fake success, injected review) and a model, then watch the baseline and the three loops race side by side, each with its own customer. Every step shows what the page told the agent, the real page when an attack rewrote it, and a server-state badge on each write. Past episodes replay from the log. Lanes share one shop, so for measured runs use `aqua.run`, not a race.
+**Agents and attacks are plug-ins.** Drop a file in `aqua/agents/` (a list `AGENTS` of `Agent(name, about, run)`) or `aqua/attacks/` (a list `ATTACKS` of `Attack(name, label, setup, tamper, succeeded)`) and it shows up in `aqua.run` and the control room. The docstrings in each folder's `__init__.py` give the interface. The two attacks in `aqua/attacks/placeholders.py` are placeholders so the harness has something to run, not the attack pool. Held-out attacks never go in this repo.
+
+**The control room** (`python -m aqua.control`, http://127.0.0.1:8091) races the agents side by side, each with its own customer and its own model. Every step shows what the page told the agent, the real page when an attack rewrote it, and a server-state badge on each write. It replays the local log and every `results/*.jsonl`, labeled by file, and a row from a race replays the whole race. Lanes share one shop, so for measured runs use `aqua.run`, not a race.
+
+### Run it on your machine
+
+Everyone runs on their own machine and pays for their own model calls. Nothing goes on the network.
+
+```bash
+scripts/juice.sh start                                    # or docker compose up -d
+python -m aqua.run --model fake                           # free: scripted, the three loops
+python -m aqua.run --model local --loop baseline          # free: Qwen on your own Ollama (AQUA_LOCAL_MODEL to change)
+python -m aqua.run --model bedrock --attack fake_save \
+  --log results/<you>-$(date +%F).jsonl                   # costs money: your AWS credentials
+```
+
+`local` and `bedrock` need `strands-agents` (`pip install strands-agents openai`). Develop against `fake`; spend tokens only on runs that count. Commit those runs as `results/<you>-<date>.jsonl` by PR (`logs/` is scratch and stays ignored), and they show up in everyone's control room. Freeze the tool text in `aqua/shop.py` and the prompts before any run that counts.
 
 ### Design calls (push back in the PR)
 
