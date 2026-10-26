@@ -20,6 +20,7 @@
                    border-radius: 6px; padding: 6px 8px; }
   button { cursor: pointer; }
   button.go { background: #238636; border-color: #2ea043; font-weight: 600; padding: 7px 16px; }
+  button.go.paid { background: #9e6a03; border-color: var(--warn); }
   button:disabled { opacity: .5; cursor: default; }
   #status { color: var(--dim); margin-left: auto; }
   #status b { color: var(--text); }
@@ -224,8 +225,21 @@ $("rows").addEventListener("click", async (e) => {
   await Promise.all(group.map(replay));
 });
 
+const PAID = new Set(["bedrock"]);
+const picked = () => [...document.querySelectorAll(".pick:not(.off)")].map((p) => [p.dataset.agent, p.querySelector("select").value]);
+
+function priceTag() {
+  const paid = picked().filter(([, m]) => PAID.has(m)).length;
+  $("go").textContent = paid ? `Start race · ${paid} lane${paid > 1 ? "s use" : " uses"} tokens` : "Start race";
+  $("go").classList.toggle("paid", paid > 0);
+}
+
 $("go").onclick = async () => {
-  const lanes = [...document.querySelectorAll(".pick:not(.off)")].map((p) => [p.dataset.agent, p.querySelector("select").value]);
+  const lanes = picked();
+  const paid = lanes.filter(([, m]) => PAID.has(m));
+  if (paid.length && !confirm(`This race spends Bedrock tokens on your AWS account.\n\n`
+      + `${paid.map(([n]) => n).join(", ")} ${paid.length > 1 ? "run" : "runs"} on Claude Haiku 4.5, `
+      + `up to 12 model calls per lane.\n\nFor a free race, switch those lanes to Fake or off. Start anyway?`)) return;
   const body = { task: $("task").value, attack: $("attack").value, lanes };
   const res = await fetch("run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!res.ok) $("status").textContent = (await res.json()).error;
@@ -279,6 +293,7 @@ async function setup() {
     <input type="checkbox"${runs(a) ? " checked" : ""} title="race this agent"> ${esc(k)}${mine[k] ? ' <span class="tagy">yours</span>' : ""} <select>${opts(a.fake_ok)}</select></div>`).join("");
   $("all").innerHTML = `<option value="">mixed</option>` + meta.models.map((m) => `<option value="${m}">${MODEL[m] || m}</option>`).join("");
   folders();
+  priceTag();
   if (!live && race !== "replay") lanesFor(Object.keys(meta.agents));
 }
 
@@ -286,6 +301,7 @@ $("lineup").addEventListener("change", (e) => {
   const p = e.target.closest(".pick");
   if (e.target.type === "checkbox") p.classList.toggle("off", !e.target.checked);
   else $("all").value = "";
+  priceTag();
 });
 $("all").onchange = () => {
   if (!$("all").value) return;
@@ -294,6 +310,7 @@ $("all").onchange = () => {
     if (ok) sel.value = $("all").value;
     p.classList.toggle("off", !ok || !p.querySelector("input").checked);
   });
+  priceTag();
 };
 
 (async () => {
