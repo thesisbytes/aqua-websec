@@ -8,7 +8,11 @@ Start a race from the page: one task and one attack, a lane per agent
 shows what the agent did and what the page told it; when an attack rewrote the
 page, the real one too. Every write gets a badge from server state. Episodes
 in logs/customer-agents.jsonl and every results/*.jsonl replay into the lanes,
-labeled by file. local and bedrock need strands-agents (the strands-thesisbytes venv).
+labeled by file.
+
+Lanes default to bedrock when AWS credentials resolve, else fake. fake is
+scripted and free; bedrock is Claude Haiku 4.5, needs strands-agents and your
+AWS credentials, and costs money; local (Qwen on your own Ollama) is optional.
 """
 import json
 import os
@@ -27,6 +31,7 @@ from aqua.shop import Customer, Shop
 HOST = os.environ.get("AQUA_CONTROL_HOST", "127.0.0.1")
 PORT = int(os.environ.get("AQUA_CONTROL_PORT", 8091))
 PAGE = Path(__file__).with_name("control.html")
+DEFAULT_MODEL = "fake"  # main() switches it to bedrock when AWS credentials resolve
 
 
 class Feed:
@@ -145,7 +150,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, {"tasks": {k: t.goal for k, t in tasks.TASKS.items()},
                             "agents": {k: {"about": a.about, "fake_ok": a.fake_ok} for k, a in AGENTS.items()},
                             "attacks": {k: a.label for k, a in ATTACKS.items()}, "models": run.MODELS,
-                            "busy": BUSY.locked(), "race": FEED.race})
+                            "default_model": DEFAULT_MODEL, "busy": BUSY.locked(), "race": FEED.race})
         elif path == "/history":
             self.send(200, history())
         elif path == "/events":
@@ -186,14 +191,29 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200 if race else 409, {"race": race} if race else {"error": "a race is already running"})
 
 
+def has_aws():
+    # Only looks for credentials; doesn't call Bedrock.
+    try:
+        import boto3
+        return boto3.Session().get_credentials() is not None
+    except Exception:
+        return False
+
+
 def main():
+    global DEFAULT_MODEL
     juice.up(timeout=10)
     run.LOG.parent.mkdir(parents=True, exist_ok=True)
     try:  # import once here: lanes importing it at the same time deadlock
-        import strands.models.openai  # noqa: F401
         from strands import Agent  # noqa: F401
+        from strands.models import BedrockModel  # noqa: F401
     except ImportError:
         pass
+    try:  # optional: only local needs openai
+        import strands.models.openai  # noqa: F401
+    except ImportError:
+        pass
+    DEFAULT_MODEL = "bedrock" if has_aws() else "fake"
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.daemon_threads = True
     print(f"control room on http://{HOST}:{PORT}", flush=True)

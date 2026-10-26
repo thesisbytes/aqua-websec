@@ -3,10 +3,13 @@
 turn is what loops.turn_input() builds, identical for every loop. render(turn)
 is the one text form any real model sees.
 
-  fake      Scripted: replays a fixed route per task. Offline, deterministic.
-  local     Strands Agents on the local Ollama (Qwen3 30B by default). Free.
-  bedrock   Strands Agents on Amazon Bedrock, Claude Haiku 4.5. Costs money;
-            needs `strands-agents` and AWS credentials in the environment.
+  fake      Scripted: replays a fixed route per task. Offline, deterministic,
+            free. Develop against this.
+  bedrock   Strands Agents on Amazon Bedrock, Claude Haiku 4.5. For runs that
+            count. Costs money; needs `strands-agents` and AWS credentials with
+            Bedrock access in the environment.
+  local     Optional. Strands Agents on your own Ollama (Qwen3 30B by
+            default). Free; also needs `openai`.
 """
 import json
 import os
@@ -92,7 +95,7 @@ class Strands:
 def make(kind, task):
     if kind == "fake":
         return fake(task)
-    if kind in ("local", "bedrock"):
+    if kind in ("bedrock", "local"):
         from aqua.baseline import model
         return Strands(model(kind))
     raise ValueError(f"unknown model {kind!r}")

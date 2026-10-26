@@ -92,7 +92,7 @@
 </details>
 <script>
 const ABOUT = {};
-const MODEL = { fake: "Fake (instant)", local: "Local Qwen (free)", bedrock: "Haiku 4.5 ($)" };
+const MODEL = { fake: "Fake (instant)", bedrock: "Haiku 4.5 ($)", local: "Local Qwen (optional)" };
 const WRITES = new Set(["add_to_basket", "set_quantity", "save_address", "post_review"]);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -228,7 +228,7 @@ $("go").onclick = async () => {
   $("task").innerHTML = Object.entries(meta.tasks).map(([k, g]) => `<option value="${k}" title="${esc(g)}">${k}</option>`).join("");
   $("attack").innerHTML = Object.entries(meta.attacks).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
   Object.entries(meta.agents).forEach(([k, a]) => { ABOUT[k] = a.about; });
-  const opts = (fakeOk) => meta.models.filter((m) => m !== "fake" || fakeOk).map((m) => `<option value="${m}"${m === "local" ? " selected" : ""}>${MODEL[m] || m}</option>`).join("");
+  const opts = (fakeOk) => meta.models.filter((m) => m !== "fake" || fakeOk).map((m) => `<option value="${m}"${m === meta.default_model ? " selected" : ""}>${MODEL[m] || m}</option>`).join("");
   $("lineup").innerHTML = Object.entries(meta.agents).map(([k, a]) => `<div class="pick" data-agent="${k}">
     <input type="checkbox" checked title="race this agent"> ${esc(k)} <select>${opts(a.fake_ok)}</select></div>`).join("");
   $("lineup").addEventListener("change", (e) => {

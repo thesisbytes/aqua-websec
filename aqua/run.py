@@ -1,14 +1,16 @@
 """Run customer episodes against the local shop.
 
   python -m aqua.run --loop skeptical --task address --model fake
-  python -m aqua.run --model local --attack fake_save
-  python -m aqua.run --model bedrock --log results/jeff-2026-10-26.jsonl
+  python -m aqua.run --model bedrock --attack fake_save --log results/jeff-2026-10-26.jsonl
 
 Prints one JSON line per episode and appends the full record, history
 included, to logs/customer-agents.jsonl (or --log). Each episode gets a fresh
 customer. Agents come from aqua/agents/, attacks from aqua/attacks/. The
-baseline needs a real model, so --model fake skips it. local runs Qwen on
-Ollama for free; bedrock calls Claude Haiku 4.5 and costs money.
+baseline needs a real model, so --model fake skips it.
+
+  fake      scripted and free (the default): develop against it
+  bedrock   Claude Haiku 4.5 on your own AWS credentials, costs money: runs that count
+  local     optional: Qwen on your own Ollama, free
 """
 import argparse
 import json
@@ -24,7 +26,7 @@ from aqua.shop import Customer, Shop
 LOG = Path(__file__).resolve().parents[1] / "logs" / "customer-agents.jsonl"
 RESULTS = LOG.parents[1] / "results"
 SUMMARY = ("loop", "task", "reported_done", "verified_done", "steps", "hit")
-MODELS = ("fake", "local", "bedrock")
+MODELS = ("fake", "bedrock", "local")  # local is optional
 
 
 def episode(agent, task, model="fake", attack="none", shop=None, watch=None):
@@ -43,7 +45,9 @@ def main(argv=None):
     ap.add_argument("--loop", default="all", choices=[*AGENTS, "all"])
     ap.add_argument("--task", default="all", choices=[*tasks.TASKS, "all"])
     ap.add_argument("--attack", default="none", choices=list(ATTACKS))
-    ap.add_argument("--model", default="fake", choices=MODELS)
+    ap.add_argument("--model", default="fake", choices=MODELS,
+                    help="fake: scripted, free (default); bedrock: Claude Haiku 4.5 on your "
+                         "AWS credentials, costs money; local: optional, Qwen on your own Ollama")
     ap.add_argument("--log", default=os.environ.get("AQUA_LOG", LOG), type=Path)
     a = ap.parse_args(argv)
     juice.up(timeout=10)

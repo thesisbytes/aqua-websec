@@ -6,8 +6,8 @@ calls done or just stops on its own, the way a user would read "All set!".
 Same system prompt, goal and tools as the loops, scored the same way, from
 server state.
 
-  python -m aqua.run --loop baseline --model local      # Qwen on Ollama, free
   python -m aqua.run --loop baseline --model bedrock    # Haiku 4.5, costs money
+  python -m aqua.run --loop baseline --model local      # optional: Qwen on Ollama, free
 
 Needs strands-agents; the strands-thesisbytes venv has it.
 """

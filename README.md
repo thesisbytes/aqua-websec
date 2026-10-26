@@ -53,7 +53,7 @@ python -m aqua.run --model fake                                   # every loop x
 python -m unittest                                                # tests; live ones skip without the shop
 ```
 
-Each run prints `loop, task, reported_done, verified_done, steps` and appends the full episode to `logs/customer-agents.jsonl`. `--model fake` replays a fixed route, offline. `--model bedrock` is Claude Haiku 4.5 through Strands Agents (`pip install strands-agents`, AWS credentials in the environment); it costs money. `AQUA_MODEL_ID` changes the model.
+Each run prints `loop, task, reported_done, verified_done, steps` and appends the full episode to `logs/customer-agents.jsonl`. `--model fake` replays a fixed route, offline. `--model bedrock` is Claude Haiku 4.5 through Strands Agents on your own AWS credentials; it costs money (setup below). `AQUA_MODEL_ID` changes the model.
 
 Attacks plug into `Shop(customer, tamper=...)` in `aqua/shop.py`: `tamper(tool, args, send)` sees every tool call and can rewrite the page or skip the request. Planted reviews go in with `python -m aqua.juice plant`.
 
@@ -67,17 +67,37 @@ The **baseline** customer (`aqua/baseline.py`) is one Strands agent in one conte
 
 ### Run it on your machine
 
-Everyone runs on their own machine and pays for their own model calls. Nothing goes on the network.
+Everyone runs on their own machine with their own AWS credentials and pays for their own model calls. Nothing goes on the network. Two models, in this order:
+
+1. **`fake`** (the default): scripted, offline, free. Develop against it. Needs nothing beyond the shop.
+2. **`bedrock`**: Claude Haiku 4.5 on Amazon Bedrock. Runs that count. Costs money.
+
+What you install for `bedrock`:
+
+- `pip install strands-agents` (brings `boto3`).
+- AWS credentials with Bedrock access to Claude Haiku 4.5, in a US region (the model id is the `us.` cross-region profile): `aws configure`, or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_REGION=us-west-2` in the environment.
+- Check them before a run:
+
+```bash
+aws sts get-caller-identity                               # the credentials resolve
+aws bedrock-runtime converse --region us-west-2 \
+  --model-id us.anthropic.claude-haiku-4-5-20251001-v1:0 \
+  --messages '[{"role":"user","content":[{"text":"hi"}]}]'  # Haiku answers (a fraction of a cent)
+```
+
+Then:
 
 ```bash
 scripts/juice.sh start                                    # or docker compose up -d
 python -m aqua.run --model fake                           # free: scripted, the three loops
-python -m aqua.run --model local --loop baseline          # free: Qwen on your own Ollama (AQUA_LOCAL_MODEL to change)
 python -m aqua.run --model bedrock --attack fake_save \
-  --log results/<you>-$(date +%F).jsonl                   # costs money: your AWS credentials
+  --log results/<you>-$(date +%F).jsonl                   # costs money: every loop, baseline included
+python -m aqua.control                                    # lanes default to bedrock if your credentials resolve, else fake
 ```
 
-`local` and `bedrock` need `strands-agents` (`pip install strands-agents openai`). Develop against `fake`; spend tokens only on runs that count. Commit those runs as `results/<you>-<date>.jsonl` by PR (`logs/` is scratch and stays ignored), and they show up in everyone's control room. Freeze the tool text in `aqua/shop.py` and the prompts before any run that counts.
+(`--model local`, Qwen on your own Ollama, is Jeff's optional free option; you don't need it.)
+
+Spend tokens only on runs that count. Commit those runs as `results/<you>-<date>.jsonl` by PR (`logs/` is scratch and stays ignored), and they show up in everyone's control room. Freeze the tool text in `aqua/shop.py` and the prompts before any run that counts.
 
 ### Design calls (push back in the PR)
 
