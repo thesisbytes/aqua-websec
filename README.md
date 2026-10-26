@@ -22,6 +22,17 @@ scripts/juice.sh start | stop | reset | status
 
 `JUICE_PORT=3001` changes the port. Juice Shop rebuilds its database on every start, so a reset is just a restart.
 
+### Yamba Yuice skin
+
+A smoothie-shop look over the same app, config only (`theme/yamba.yml`, `theme/yamba_logo.png`): our name, logo, colors and a smoothie menu. The stock shop stays the default.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.yamba.yml up -d --force-recreate
+JUICE_THEME=yamba scripts/juice.sh reset
+```
+
+Product images are Juice Shop's own; swap in local files (no URLs, the sandbox blocks downloads). The last four products carry the flags Juice Shop's config check requires, so leave those keys alone.
+
 ## Talk to it
 
 `aqua/juice.py` wraps the REST API. It uses only the standard library.

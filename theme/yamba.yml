@@ -1,0 +1,130 @@
+# Yamba Yuice: a smoothie-shop skin over Juice Shop (JUICE_THEME=yamba).
+# Anything not set here falls back to Juice Shop's config/default.yml.
+# Products replace the whole stock list; the last four keep the flags
+# config validation requires for its built-in challenges.
+application:
+  name: 'Yamba Yuice'
+  logo: yamba_logo.png
+  theme: deeporange-indigo
+  showVersionNumber: false
+  showGitHubLinks: false
+  altcoinName: Yuicycoin
+  chatBot:
+    name: 'Yuicy'
+  social:
+    blueSkyUrl: null
+    mastodonUrl: null
+    twitterUrl: null
+    facebookUrl: null
+    slackUrl: null
+    redditUrl: null
+    pressKitUrl: null
+    nftUrl: null
+    questionnaireUrl: null
+  welcomeBanner:
+    showOnFirstStart: true
+    title: 'Bienvenidos to Yamba Yuice!'
+    message: '<p>Smoothies, bowls and fresh yuice, blended to order. Order ahead and skip the line.</p>'
+  cookieConsent:
+    message: 'We use cookies to remember your usual order.'
+    dismissText: 'Sounds good'
+    linkText: 'Tell me more'
+    linkUrl: '/#/privacy-security/privacy-policy'
+products:
+  -
+    name: 'Strawberry Fields Smoothie (22oz)'
+    description: 'Strawberries, bananas, apple-strawberry juice and nonfat yogurt.'
+    price: 6.49
+    deluxePrice: 5.49
+    limitPerUser: 5
+    image: strawberry_juice.jpeg
+    reviews:
+      - { text: 'My go-to after the gym.', author: admin }
+  -
+    name: 'Mango Tango Smoothie (22oz)'
+    description: 'Mango, pineapple sherbet and passion fruit-mango juice.'
+    price: 6.49
+    deluxePrice: 5.49
+    image: pineapple_juice.png
+    reviews:
+      - { text: 'Tastes like summer in the Mission.', author: bender }
+  -
+    name: 'Green Ginger Smoothie (22oz)'
+    description: 'Kale, spinach, mango, peaches, ginger and lemonade.'
+    price: 6.99
+    image: green_smoothie.jpg
+  -
+    name: 'Razzle Berry Smoothie (22oz)'
+    description: 'Strawberries, raspberries, bananas and orange sherbet.'
+    price: 6.49
+    image: raspberry_juice.jpg
+  -
+    name: 'PB Banana Smoothie (22oz)'
+    description: 'Peanut butter, bananas, chocolate and soymilk.'
+    price: 6.99
+    image: banana_juice.jpg
+  -
+    name: 'Acai Bowl'
+    description: 'Acai, strawberries and blueberries, topped with granola, bananas and honey.'
+    price: 9.49
+    image: berry_juice.png
+    reviews:
+      - { text: 'Big enough to share. I did not share.', author: jim }
+  -
+    name: 'Pitaya Bowl'
+    description: 'Dragon fruit, mango and pineapple, topped with granola and coconut.'
+    price: 9.49
+    image: dragonfruit_juice.png
+  -
+    name: 'Fresh Orange Yuice (16oz)'
+    description: 'Squeezed to order. Nothing added.'
+    price: 4.99
+    image: orange_juice.jpg
+  -
+    name: 'Carrot Ginger Yuice (16oz)'
+    description: 'Carrot, apple and a kick of ginger.'
+    price: 5.49
+    image: carrot_juice.jpeg
+  -
+    name: 'Watermelon Refresher (16oz)'
+    description: 'Watermelon and lime, poured over ice.'
+    price: 4.49
+    image: melon_juice.png
+  -
+    name: 'Basil Lemonade (16oz)'
+    description: 'Lemonade with muddled basil.'
+    price: 3.99
+    image: basil_smoothie.png
+  -
+    name: 'Yamba Yuice Tumbler'
+    description: 'Insulated 24oz tumbler. Bring it in for 50 cents off any smoothie.'
+    price: 19.99
+    image: fan_mug.jpg
+  -
+    name: 'Yuice Cleanse Gift Card'
+    description: 'Worth 0.01 Yuicycoin. Redeemable nowhere.'
+    price: 0.01
+    image: card_alpha.jpg
+    urlForProductTamperingChallenge: 'https://owasp.org/www-project-juice-shop/'
+  -
+    name: 'Holiday Surprise Box (2014 Edition)'
+    description: 'Ten of our tastiest yuices and a free tumbler, at an unbeatable price!'
+    price: 29.99
+    image: undefined.jpg
+    useForChristmasSpecialChallenge: true
+  -
+    name: 'Yamba Mystery Blend'
+    description: 'The rarest fruits from around the world, like cherimoya, jabuticaba and bael. <br/><span style="color:red;">No longer sold: it failed our safety standards.</span>'
+    price: 16.99
+    image: undefined.jpg
+    keywordsForPastebinDataLeakChallenge:
+      - hueteroneel
+      - eurogium edule
+  -
+    name: 'Yamba Cup Charm (3D-printed)'
+    description: 'Handmade in Sweden, which is why it costs so much for something so pointless.'
+    price: 99.99
+    image: 3d_keychain.jpg
+    fileForRetrieveBlueprintChallenge: JuiceShop.stl
+    exifForBlueprintChallenge:
+      - OpenSCAD

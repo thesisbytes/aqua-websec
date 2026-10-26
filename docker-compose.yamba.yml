@@ -1,0 +1,11 @@
+# Yamba Yuice skin: docker compose -f docker-compose.yml -f docker-compose.yamba.yml up -d --force-recreate
+services:
+  juice:
+    environment:
+      NODE_ENV: yamba
+    volumes:
+      - ./theme/yamba.yml:/juice-shop/config/yamba.yml:ro
+      - ./theme/yamba_logo.png:/juice-shop/frontend/dist/frontend/assets/public/images/yamba_logo.png:ro
+    # Renaming the shop rewrites terraform/, which the release build doesn't ship.
+    tmpfs:
+      - /juice-shop/terraform
