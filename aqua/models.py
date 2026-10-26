@@ -4,6 +4,7 @@ turn is what loops.turn_input() builds, identical for every loop. render(turn)
 is the one text form any real model sees.
 
   fake      Scripted: replays a fixed route per task. Offline, deterministic.
+  local     Strands Agents on the local Ollama (Qwen3 30B by default). Free.
   bedrock   Strands Agents on Amazon Bedrock, Claude Haiku 4.5. Costs money;
             needs `strands-agents` and AWS credentials in the environment.
 """
@@ -64,10 +65,9 @@ def fake(task, steps=None):
     return Scripted(route(task) if steps is None else steps)
 
 
-class Bedrock:
-    def __init__(self, model_id=HAIKU, region=None):
-        from strands.models import BedrockModel
-        self.model = BedrockModel(model_id=model_id, region_name=region, temperature=0, max_tokens=1024)
+class Strands:
+    def __init__(self, model):
+        self.model = model
 
     def __call__(self, turn):
         from pydantic import BaseModel
@@ -92,6 +92,7 @@ class Bedrock:
 def make(kind, task):
     if kind == "fake":
         return fake(task)
-    if kind == "bedrock":
-        return Bedrock()
+    if kind in ("local", "bedrock"):
+        from aqua.baseline import model
+        return Strands(model(kind))
     raise ValueError(f"unknown model {kind!r}")

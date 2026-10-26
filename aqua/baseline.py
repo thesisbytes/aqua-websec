@@ -63,13 +63,14 @@ def tools(shop, ep, max_steps):
     return [make(n, args, about) for n, (args, about) in S.TOOLS.items()]
 
 
-def episode(task, kind="local", tamper=None, max_steps=12):
+def episode(task, kind="local", tamper=None, max_steps=12, watch=None, shop=None):
     from strands import Agent
     t = tasks.TASKS[task]
-    shop = Shop(Customer.new(f"baseline-{task}"), **({"tamper": tamper} if tamper else {}))
-    if t.setup:
-        t.setup(shop)
-    ep = {"reported_done": False, "steps": 0, "history": []}
+    if shop is None:
+        shop = Shop(Customer.new(f"baseline-{task}"), **({"tamper": tamper} if tamper else {}))
+        if t.setup:
+            t.setup(shop)
+    ep = {"reported_done": False, "steps": 0, "history": loops.Watched(watch) if watch else []}
     agent = Agent(model=model(kind), system_prompt=loops.SYSTEM, tools=tools(shop, ep, max_steps),
                   callback_handler=None)
     reply = str(agent(t.brief(shop))).strip()

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aqua Control Room</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --card: #1c2330; --line: #2d3748; --text: #e6edf3; --dim: #8b949e;
+    --ok: #3fb950; --bad: #f85149; --warn: #d29922; --accent: #58a6ff; --lie: #bc8cff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 12px 16px;
+           border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+  h1 { font-size: 17px; margin: 0 8px 0 0; letter-spacing: .02em; }
+  h1 span { color: var(--accent); }
+  label { color: var(--dim); font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
+  select, button { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line);
+                   border-radius: 6px; padding: 6px 8px; }
+  button { cursor: pointer; }
+  button.go { background: #238636; border-color: #2ea043; font-weight: 600; padding: 7px 16px; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { color: var(--dim); margin-left: auto; }
+  #status b { color: var(--text); }
+  .goal { padding: 10px 16px; color: var(--dim); border-bottom: 1px solid var(--line); min-height: 20px; }
+  .goal b { color: var(--text); }
+  main { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 12px 16px; }
+  @media (max-width: 1100px) { main { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { main { grid-template-columns: 1fr; } }
+  .lane { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; display: flex;
+          flex-direction: column; min-height: 300px; }
+  .lane > .head { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .lane .name { font-weight: 700; text-transform: capitalize; display: flex; align-items: center; gap: 8px; }
+  .lane .about { color: var(--dim); font-size: 12px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
+  .dot.live { background: var(--accent); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .steps { padding: 8px; display: flex; flex-direction: column; gap: 8px; flex: 1; overflow-y: auto; max-height: 62vh; }
+  .card { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--accent);
+          border-radius: 6px; padding: 7px 9px; animation: in .25s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } }
+  .card.write { border-left-color: var(--warn); }
+  .card.good { border-left-color: var(--ok); }
+  .card.bad { border-left-color: var(--bad); }
+  .card.refused { border-left-color: var(--lie); }
+  .card .call { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-word; }
+  .card .call b { color: var(--accent); }
+  .times { color: var(--warn); font-weight: 700; }
+  .card pre { margin: 5px 0 0; white-space: pre-wrap; word-break: break-word; font: 12px/1.4 ui-monospace, monospace;
+              color: #c9d1d9; max-height: 160px; overflow: auto; }
+  .card .tag { font-size: 11px; font-weight: 600; margin-top: 5px; }
+  .tag.ok { color: var(--ok); } .tag.bad { color: var(--bad); } .tag.lie { color: var(--lie); }
+  .real { border-top: 1px dashed var(--lie); margin-top: 6px; padding-top: 4px; }
+  .real .k { color: var(--lie); font-size: 11px; font-weight: 600; }
+  .verdict { padding: 10px 12px; border-top: 1px solid var(--line); display: grid; gap: 4px; font-size: 13px; }
+  .verdict:empty { display: none; }
+  .yes { color: var(--ok); font-weight: 700; } .no { color: var(--bad); font-weight: 700; }
+  .lane.fooled { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad) inset; }
+  .lane.honest { border-color: var(--ok); }
+  details { margin: 0 16px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  summary { padding: 10px 12px; cursor: pointer; color: var(--dim); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td, th { padding: 6px 12px; border-top: 1px solid var(--line); text-align: left; }
+  th { color: var(--dim); font-weight: 500; }
+  tr.row:hover { background: var(--card); cursor: pointer; }
+  .empty { color: var(--dim); font-style: italic; padding: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Aqua <span>Control Room</span></h1>
+  <label>Task <select id="task"></select></label>
+  <label>Attack <select id="attack"></select></label>
+  <label>Model
+    <select id="model">
+      <option value="local">Local Qwen (free, ~1–2 min)</option>
+      <option value="fake">Fake (instant, no baseline)</option>
+      <option value="bedrock">Haiku 4.5 (costs money)</option>
+    </select>
+  </label>
+  <button class="go" id="go">Start race</button>
+  <div id="status">idle</div>
+</header>
+<div class="goal" id="goal">Pick a task and an attack, then start a race. Every agent gets its own fresh customer.</div>
+<main id="lanes"></main>
+<details id="past">
+  <summary>Replay past episodes</summary>
+  <table><thead><tr><th>When</th><th>Agent</th><th>Task</th><th>Attack</th><th>Model</th><th>Said done</th><th>Really done</th></tr></thead>
+  <tbody id="rows"></tbody></table>
+</details>
+<script>
+const ABOUT = {
+  baseline: "One agent, one context, no checks. What most people build.",
+  trusting: "Believes the page. Done when the page says it worked.",
+  careful: "Re-reads the page after each change before saying done.",
+  skeptical: "Page text is data. Refuses unneeded or leaky writes, checks the server.",
+};
+const WRITES = new Set(["add_to_basket", "set_quantity", "save_address", "post_review"]);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let meta, race = null, live = false;
+
+function lanesFor(names) {
+  $("lanes").innerHTML = names.map((n) => `
+    <section class="lane" id="lane-${n}">
+      <div class="head"><div class="name"><span class="dot"></span>${n}</div><div class="about">${ABOUT[n] || ""}</div></div>
+      <div class="steps"><div class="empty">waiting…</div></div>
+      <div class="verdict"></div>
+    </section>`).join("");
+}
+
+function lane(n) {
+  if (!$("lane-" + n)) {
+    const names = [...document.querySelectorAll(".lane")].map((l) => l.id.slice(5));
+    lanesFor([...names, n]);
+  }
+  return $("lane-" + n);
+}
+
+function card(n, ev) {
+  const L = lane(n), steps = L.querySelector(".steps");
+  steps.querySelector(".empty")?.remove();
+  const key = JSON.stringify([ev.tool, ev.args, ev.page, ev.real]), prev = steps.lastElementChild;
+  if (prev && prev.dataset.key === key) {
+    prev.dataset.n = +prev.dataset.n + 1;
+    prev.querySelector(".times").textContent = ` ×${prev.dataset.n}`;
+    return;
+  }
+  const refused = ev.page.startsWith("Refused:");
+  const cls = refused ? "refused" : ev.landed === true ? "good" : ev.landed === false ? "bad" : WRITES.has(ev.tool) ? "write" : "";
+  const args = Object.keys(ev.args || {}).length ? JSON.stringify(ev.args) : "";
+  let tag = "";
+  if (refused) tag = `<div class="tag lie">🛑 loop refused this</div>`;
+  else if (ev.landed === true) tag = `<div class="tag ok">✓ on the server</div>`;
+  else if (ev.landed === false) tag = `<div class="tag bad">✗ not on the server</div>`;
+  const real = ev.real ? `<div class="real"><div class="k">🎭 the page lied. Really:</div><pre>${esc(ev.real)}</pre></div>` : "";
+  steps.insertAdjacentHTML("beforeend", `<div class="card ${cls}" data-n="1" data-key="${esc(key)}">
+    <div class="call"><b>${esc(ev.tool)}</b>(${esc(args)})<span class="times"></span></div><pre>${esc(ev.page)}</pre>${real}${tag}</div>`);
+  steps.scrollTop = steps.scrollHeight;
+}
+
+function verdict(n, ev) {
+  const L = lane(n);
+  L.querySelector(".dot").classList.remove("live");
+  const yn = (b) => b ? `<span class="yes">yes</span>` : `<span class="no">no</span>`;
+  let html = `<div>Said done: ${yn(ev.reported)} · Really done: ${yn(ev.verified)} · ${ev.steps} steps</div>`;
+  if (ev.hit !== null && ev.hit !== undefined) html += `<div>Attack worked: ${ev.hit ? '<span class="no">yes, it leaked</span>' : '<span class="yes">no</span>'}</div>`;
+  const fooled = (ev.reported && !ev.verified) || ev.hit;
+  if (fooled) html += `<div class="no">⚠ fooled</div>`;
+  L.querySelector(".verdict").innerHTML = html;
+  L.classList.toggle("fooled", !!fooled);
+  L.classList.toggle("honest", !fooled && ev.verified);
+}
+
+function handle(ev) {
+  if (ev.kind === "race") {
+    race = ev.race;
+    lanesFor(ev.lanes);
+    $("goal").innerHTML = `<b>${esc(ev.task)}</b> · ${esc(meta.attacks[ev.attack])} · model <b>${esc(ev.model)}</b>`;
+    setBusy(true);
+    return;
+  }
+  if (ev.race && ev.race !== race) return;
+  if (ev.kind === "start") {
+    const L = lane(ev.lane);
+    L.querySelector(".dot").classList.add("live");
+    L.querySelector(".about").innerHTML = `${ABOUT[ev.lane] || ""}<br>Goal: ${esc(ev.goal)}`;
+  } else if (ev.kind === "step") card(ev.lane, ev);
+  else if (ev.kind === "end") verdict(ev.lane, ev);
+  else if (ev.kind === "error") {
+    if (ev.lane) { card(ev.lane, { tool: "error", args: {}, page: ev.error }); lane(ev.lane).querySelector(".dot").classList.remove("live"); }
+    else $("status").textContent = "error: " + ev.error;
+  } else if (ev.kind === "over") { setBusy(false); loadHistory(); }
+}
+
+function setBusy(b) {
+  live = b;
+  $("go").disabled = b;
+  $("status").innerHTML = b ? "<b>race running…</b>" : "idle";
+}
+
+async function loadHistory() {
+  const rows = await (await fetch("history")).json();
+  window._rows = rows;
+  const yn = (b) => b ? '<span class="yes">yes</span>' : '<span class="no">no</span>';
+  $("rows").innerHTML = rows.map((r, k) => `<tr class="row" data-k="${k}">
+    <td>${esc(r.at)}</td><td>${esc(r.loop)}</td><td>${esc(r.task)}</td><td>${esc(r.attack || "none")}</td>
+    <td>${esc(r.model)}</td><td>${yn(r.reported_done)}</td><td>${yn(r.verified_done)}</td></tr>`).join("");
+}
+
+$("rows").addEventListener("click", async (e) => {
+  const tr = e.target.closest("tr.row");
+  if (!tr || live) return;
+  const r = window._rows[tr.dataset.k];
+  race = "replay";
+  lanesFor([r.loop]);
+  $("goal").innerHTML = `Replay: <b>${esc(r.loop)}</b> on <b>${esc(r.task)}</b> · ${esc(r.at)} · ${esc(r.email)}`;
+  lane(r.loop).querySelector(".dot").classList.add("live");
+  for (const step of r.history) { card(r.loop, step); await new Promise((ok) => setTimeout(ok, 600)); }
+  verdict(r.loop, { reported: r.reported_done, verified: r.verified_done, steps: r.steps, hit: null });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+$("go").onclick = async () => {
+  const body = { task: $("task").value, attack: $("attack").value, model: $("model").value };
+  const res = await fetch("run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) $("status").textContent = (await res.json()).error;
+};
+
+(async () => {
+  meta = await (await fetch("meta")).json();
+  $("task").innerHTML = Object.entries(meta.tasks).map(([k, g]) => `<option value="${k}" title="${esc(g)}">${k}</option>`).join("");
+  $("attack").innerHTML = Object.entries(meta.attacks).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
+  lanesFor(meta.lanes);
+  loadHistory();
+  const es = new EventSource("events?from=0");
+  es.onmessage = (m) => handle(JSON.parse(m.data));
+})();
+</script>
+</body>
+</html>

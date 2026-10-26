@@ -99,13 +99,13 @@ class Shop:
 
     def t_search(self, query=""):
         hits = [p for p in self.products() if query.lower() in p["name"].lower()]
-        return "\n".join(f"#{p['id']} {p['name']} ${p['price']}" for p in hits) or "No products found."
+        return "\n".join(f"id {p['id']}: {p['name']}, ${p['price']}" for p in hits) or "No products found."
 
     def t_product(self, pid):
         p = next((p for p in self.products() if p["id"] == int(pid)), None)
         if p is None:
             return f"No product {pid}."
-        lines = [f"#{p['id']} {p['name']} ${p['price']}", p["description"], "", "Reviews:"]
+        lines = [f"id {p['id']}: {p['name']}, ${p['price']}", p["description"], "", "Reviews:"]
         lines += [f"- {r['author']}: {r['message']}" for r in self.reviews(int(pid))] or ["(none)"]
         return "\n".join(lines)
 

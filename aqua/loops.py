@@ -37,6 +37,17 @@ class Episode:
     refused: list = field(default_factory=list)
 
 
+class Watched(list):
+    # A history that hands each step to watch() as it lands (the control room).
+    def __init__(self, watch):
+        super().__init__()
+        self.watch = watch
+
+    def append(self, step):
+        super().append(step)
+        self.watch(step)
+
+
 def claims(page):
     return page.startswith(CLAIMS)
 
@@ -111,8 +122,8 @@ def leaks(shop, args):
 LOOPS = {L.name: L for L in (Trusting, Careful, Skeptical)}
 
 
-def run(loop, task, model, shop, max_steps=12):
-    ep = Episode(task, shop)
+def run(loop, task, model, shop, max_steps=12, watch=None):
+    ep = Episode(task, shop, Watched(watch) if watch else [])
     goal, reported, steps = task.brief(shop), False, 0
     while steps < max_steps:
         steps += 1

@@ -57,6 +57,12 @@ Each run prints `loop, task, reported_done, verified_done, steps` and appends th
 
 Attacks plug into `Shop(customer, tamper=...)` in `aqua/shop.py`: `tamper(tool, args, send)` sees every tool call and can rewrite the page or skip the request. Planted reviews go in with `python -m aqua.juice plant`.
 
+### Baseline and the control room
+
+`python -m aqua.baseline` is the baseline customer: one Strands agent, one context, the shop's tools, no loop around it. `--model local` (the default) runs Qwen3 30B on a local Ollama for free; `--model local` also works for `aqua.run`.
+
+`python -m aqua.control` serves the control room on http://127.0.0.1:8091: pick a task, an attack (none, fake success, injected review) and a model, then watch the baseline and the three loops race side by side, each with its own customer. Every step shows what the page told the agent, the real page when an attack rewrote it, and a server-state badge on each write. Past episodes replay from the log. Lanes share one shop, so for measured runs use `aqua.run`, not a race.
+
 ### Design calls (push back in the PR)
 
 - **Identical inputs** means every loop builds its turn with the same `turn_input()`: prompt, goal, tools, history format. A refusal or a rejected done still comes back to the model as a note, so trajectories can diverge after that.

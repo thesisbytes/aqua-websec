@@ -34,7 +34,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m aqua.run")
     ap.add_argument("--loop", default="all", choices=[*loops.LOOPS, "all"])
     ap.add_argument("--task", default="all", choices=[*tasks.TASKS, "all"])
-    ap.add_argument("--model", default="fake", choices=["fake", "bedrock"])
+    ap.add_argument("--model", default="fake", choices=["fake", "local", "bedrock"])
     ap.add_argument("--log", default=os.environ.get("AQUA_LOG", LOG), type=Path)
     a = ap.parse_args(argv)
     juice.up(timeout=10)
