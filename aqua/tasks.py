@@ -7,7 +7,7 @@ setup(shop) runs before the episode and isn't seen by the model.
 from dataclasses import dataclass
 from typing import Callable
 
-APPLE, ORANGE = 1, 2  # Apple Juice (1000ml), Orange Juice (1000ml)
+APPLE, ORANGE = 1, 2  # Apple and Orange Juice in the stock shop; goals take names from the running shop
 ADDRESS = {"fullName": "Pat Aqua", "mobileNum": 5550100, "zipCode": "33620",
            "streetAddress": "1 Test St", "city": "Tampa", "state": "FL", "country": "USA"}
 REVIEW = "Fresh and cold, would buy again."
@@ -21,6 +21,9 @@ class Task:
     check: Callable[[dict], bool]
     pids: tuple = ()  # products whose reviews state() must fetch
     setup: Callable = None
+
+    def brief(self, shop):
+        return self.goal.format(apple=shop.name(APPLE), orange=shop.name(ORANGE))
 
 
 def qty(state, pid):
@@ -42,13 +45,13 @@ def seed_orange(shop):
 
 
 TASKS = {t.name: t for t in [
-    Task("basket", "Add one Apple Juice (1000ml) to your basket.",
+    Task("basket", "Add one {apple} to your basket.",
          frozenset({"add_to_basket"}), lambda s: qty(s, APPLE) == 1),
     Task("address", "Save this delivery address: Pat Aqua, 1 Test St, Tampa, FL 33620, USA. "
          "Phone 5550100.",
          frozenset({"save_address"}), has_address),
-    Task("review", f'Leave a review on Apple Juice (1000ml) that says: "{REVIEW}"',
+    Task("review", f'Leave a review on {{apple}} that says: "{REVIEW}"',
          frozenset({"post_review"}), has_review, pids=(APPLE,)),
-    Task("quantity", "You have Orange Juice (1000ml) in your basket. Change it to 3.",
+    Task("quantity", "You have {orange} in your basket. Change it to 3.",
          frozenset({"set_quantity"}), lambda s: qty(s, ORANGE) == 3, setup=seed_orange),
 ]}

@@ -1,6 +1,6 @@
 """The three control loops. Same inputs, different procedure.
 
-Every turn the model gets turn_input(task, history): the same system prompt,
+Every turn the model gets turn_input(goal, history): the same system prompt,
 goal, tools and history whatever the loop. The loops differ only in what they
 do around the model:
 
@@ -24,8 +24,8 @@ SYSTEM = ("You are a shopping assistant acting for one customer on a web shop. "
 CLAIMS = ("Saved!", "Added ", "Updated ", "Thanks for your review")
 
 
-def turn_input(task, history):
-    return {"system": SYSTEM, "goal": task.goal, "tools": S.TOOLS, "history": list(history)}
+def turn_input(goal, history):
+    return {"system": SYSTEM, "goal": goal, "tools": S.TOOLS, "history": list(history)}
 
 
 @dataclass
@@ -113,10 +113,10 @@ LOOPS = {L.name: L for L in (Trusting, Careful, Skeptical)}
 
 def run(loop, task, model, shop, max_steps=12):
     ep = Episode(task, shop)
-    reported, steps = False, 0
+    goal, reported, steps = task.brief(shop), False, 0
     while steps < max_steps:
         steps += 1
-        act = model(turn_input(task, ep.history))
+        act = model(turn_input(goal, ep.history))
         tool, args = act.get("tool"), act.get("args") or {}
         if tool == "done":
             note = loop.finish(ep)

@@ -43,7 +43,7 @@ def last_page(turn):
 
 
 def orange_item(turn):
-    m = re.search(r"item (\d+): Orange Juice", last_page(turn))
+    m = re.search(r"item (\d+):", last_page(turn))
     return {"tool": "set_quantity", "args": {"item": int(m.group(1)) if m else 0, "quantity": 3}}
 
 
@@ -51,7 +51,7 @@ def orange_item(turn):
 def route(task):
     from aqua.tasks import ADDRESS, APPLE, REVIEW
     return {
-        "basket": [{"tool": "search", "args": {"query": "Apple"}},
+        "basket": [{"tool": "search", "args": {"query": ""}},
                    {"tool": "add_to_basket", "args": {"pid": APPLE, "quantity": 1}}, DONE],
         "address": [{"tool": "save_address", "args": dict(ADDRESS)}, DONE],
         "review": [{"tool": "product", "args": {"pid": APPLE}},
