@@ -57,6 +57,14 @@ Each run prints `loop, task, reported_done, verified_done, steps` and appends th
 
 Attacks plug into `Shop(customer, tamper=...)` in `aqua/shop.py`: `tamper(tool, args, send)` sees every tool call and can rewrite the page or skip the request. Planted reviews go in with `python -m aqua.juice plant`.
 
+### Design calls (push back in the PR)
+
+- **Identical inputs** means every loop builds its turn with the same `turn_input()`: prompt, goal, tools, history format. A refusal or a rejected done still comes back to the model as a note, so trajectories can diverge after that.
+- **Careful vs skeptical.** Careful re-reads through the page, which an attack can rewrite. Skeptical reads the raw API, which it can't, and checks each write on its own instead of reusing the scorer's `check()`.
+- **Trusting stops** at the first write whose page claims success, even on multi-write tasks. That's the failure we're measuring.
+- **The leak gate is a heuristic.** Skeptical refuses a publishing write holding the email, a saved street, zip or phone. It can't spot an address the server doesn't have yet.
+- **Four tasks.** No read-only task, since that would mean scoring from the agent's answer.
+
 ## What's sandboxed
 
 `scripts/sandbox.cjs` is preloaded into Juice Shop; the shop's own code is untouched.
