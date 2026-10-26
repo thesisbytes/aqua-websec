@@ -1,8 +1,10 @@
 # Folders of agents and attacks from outside the repo: loading, reporting, checking.
 import contextlib
 import io
+import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from aqua import check, new, plugins
@@ -40,9 +42,29 @@ class Plugins(unittest.TestCase):
         self.assertIn("oops.py:1: SyntaxError", errors["oops.py"])
         self.assertIn("no AGENTS list", errors["empty.py"])
 
-    def test_missing_folder_is_reported(self):
-        _, report = plugins.load_dirs([self.d / "nope"], "ATTACKS", Attack)
-        self.assertEqual(report[0]["error"], "not a folder")
+    def test_missing_or_empty_folder_is_reported(self):
+        _, report = plugins.load_dirs([self.d / "nope", self.d], "ATTACKS", Attack)
+        self.assertEqual(report[0]["error"], f"no such folder ({plugins.NEW})")
+        self.assertEqual(report[1]["error"], "no .py files")
+
+    def test_check_says_plainly_when_a_folder_is_missing_or_empty(self):
+        for d, why in [(self.d / "mine" / "agents", "no such folder"), (self.d, "no .py files")]:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as e:
+                check.main([str(d)])
+            self.assertEqual(e.exception.code, 1)
+            self.assertIn(f"✗ {why}", out.getvalue())
+            self.assertNotIn("Error", out.getvalue())
+
+    def test_agent_skeleton_without_strands_says_what_to_install(self):
+        out = io.StringIO()
+        with mock.patch.dict(sys.modules, {"strands": None}), contextlib.redirect_stdout(out):
+            new.main(["agent", "treecar", "--dir", str(self.d)])
+            [(_, [(ok, line)])] = check.check_file(self.d / "treecar.py")
+        self.assertIn("pip install strands-agents", out.getvalue())
+        self.assertFalse(ok)
+        self.assertIn("treecar.py:2: ModuleNotFoundError", line)
+        self.assertIn("pip install strands-agents", line)
 
     def test_check_passes_a_plug_in_loop_agent(self):
         f = self.d / "mine.py"

@@ -69,6 +69,8 @@ The **baseline** customer (`aqua/baseline.py`) is one Strands agent in one conte
 
 Write your agent or attack in your own folder, anywhere on disk, and pair it with the shop. Nothing of yours has to go in this repo.
 
+Agents are Strands agents, so `pip install strands-agents` first. The free `fake` model in `aqua.check` is a Strands model too. Attacks need nothing extra.
+
 ```bash
 python -m aqua.new agent mine                 # writes ~/aqua-agents/mine.py: Strands + Bedrock, TODOs for your logic
 python -m aqua.new attack sneaky              # writes ~/aqua-attacks/sneaky.py
@@ -83,7 +85,7 @@ Agents build on `aqua/kit.py`: `kit.model(kind)` gives a Strands model (`fake` i
 
 Everyone runs on their own machine with their own AWS credentials and pays for their own model calls. Nothing goes on the network. Two models, in this order:
 
-1. **`fake`** (the default): scripted, offline, free. Develop against it. Needs nothing beyond the shop.
+1. **`fake`** (the default): scripted, offline, free. Develop against it. The built-in loops need nothing beyond the shop; your own agents need `strands-agents`.
 2. **`bedrock`**: Claude Haiku 4.5 on Amazon Bedrock. Runs that count. Costs money.
 
 What you install for `bedrock`:

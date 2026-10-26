@@ -37,8 +37,6 @@ def check_agent(a):
             if wrong:
                 raise TypeError(f"episode dict is missing or mistyped: {', '.join(wrong)}")
             out.append((True, f"{name}: ran, {r['steps']} steps, said done {r['reported_done']}"))
-        except ModuleNotFoundError as e:
-            out.append((False, f"{name}: {e} (pip install strands-agents)"))
         except Exception as e:
             out.append((False, f"{name}: {plugins.short(e)}"))
     return out
@@ -93,12 +91,13 @@ def main(argv=None):
         sys.exit(__doc__.strip())
     ok = True
     for p in paths:
-        files = sorted(f for f in p.glob("*.py") if not f.name.startswith("_")) if p.is_dir() else [p]
         print(f"{p}")
-        if not files:
-            print("  ✗ no .py files")
+        why = None if p.is_file() and p.suffix == ".py" else plugins.folder_error(p)
+        if why:
+            print(f"  ✗ {why}")
             ok = False
-        for f in files:
+            continue
+        for f in plugins.py_files(p) if p.is_dir() else [p]:
             for what, lines in check_file(f):
                 good = all(g for g, _ in lines)
                 ok &= good

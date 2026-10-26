@@ -15,6 +15,8 @@ from pathlib import Path
 
 _n = itertools.count()
 HERE = str(Path(__file__).resolve().parent)
+NEW = "aqua.new writes to ~/aqua-agents and ~/aqua-attacks"
+STRANDS = "pip install strands-agents; the free fake model is a Strands model too"
 
 
 def env_dirs(var):
@@ -28,7 +30,23 @@ def short(exc):
     tb = [f for f in traceback.extract_tb(exc.__traceback__)
           if not f.filename.startswith((HERE, "<"))]
     where = f"{Path(tb[-1].filename).name}:{tb[-1].lineno}: " if tb else ""
-    return f"{where}{type(exc).__name__}: {exc}"
+    hint = f" ({STRANDS})" if isinstance(exc, ModuleNotFoundError) and exc.name == "strands" else ""
+    return f"{where}{type(exc).__name__}: {exc}{hint}"
+
+
+def py_files(d):
+    return sorted(f for f in d.glob("*.py") if not f.name.startswith("_"))
+
+
+def folder_error(d):
+    # Why d can't be loaded, in words a first run understands; None if it can.
+    if not d.exists():
+        return f"no such folder ({NEW})"
+    if not d.is_dir():
+        return "not a folder"
+    if not py_files(d):
+        return "no .py files"
+    return None
 
 
 def load_file(path, attr, kind):
@@ -56,12 +74,10 @@ def load_dirs(dirs, attr, kind):
         d = Path(d).expanduser().resolve()
         entry = {"path": str(d), "files": []}
         report.append(entry)
-        if not d.is_dir():
-            entry["error"] = "not a folder"
+        entry["error"] = folder_error(d)
+        if entry["error"]:
             continue
-        for f in sorted(d.glob("*.py")):
-            if f.name.startswith("_"):
-                continue
+        for f in py_files(d):
             try:
                 items = load_file(f, attr, kind)
                 for x in items:

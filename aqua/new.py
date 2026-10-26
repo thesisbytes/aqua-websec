@@ -11,6 +11,7 @@ up and TODO spots for your logic. Then:
   python -m aqua.control --agents ~/aqua-agents        # race it in the control room
 """
 import argparse
+import importlib.util
 import re
 import sys
 from pathlib import Path
@@ -81,6 +82,8 @@ def main(argv=None):
     f.write_text((AGENT if a.kind == "agent" else ATTACK).replace("{name}", a.name))
     flag = "--agents" if a.kind == "agent" else "--attacks"
     print(f"wrote {f}\n  python -m aqua.check {d}\n  python -m aqua.control {flag} {d}")
+    if a.kind == "agent" and importlib.util.find_spec("strands") is None:
+        print("strands isn't installed, and aqua.check needs it: pip install strands-agents")
 
 
 if __name__ == "__main__":

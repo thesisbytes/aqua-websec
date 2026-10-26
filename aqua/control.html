@@ -254,7 +254,7 @@ function folders() {
     : `<li><span class="yes">✓ ${esc(x.file)}</span>: ${x.names.map(esc).join(", ")}</li>`;
   const cmd = (t) => `<div class="cmd"><code>${esc(t)}</code><button class="copy" data-t="${esc(t)}">Copy</button></div>`;
   let html = all.length ? all.map(([kind, f]) => `<div class="folder"><b>${kind}</b> <span class="path">${esc(f.path)}</span>
-      ${f.error ? `<div class="no">✗ ${esc(f.error)}</div>` : ""}<ul>${f.files.map(row).join("") || "<li>no .py files yet</li>"}</ul></div>`).join("")
+      ${f.error ? `<div class="no">✗ ${esc(f.error)}</div>` : ""}<ul>${f.files.map(row).join("") || (f.error ? "" : "<li>no .py files yet</li>")}</ul></div>`).join("")
     : `<div>No folders loaded. Start one, check it for free, then load it:</div>
        ${cmd("python -m aqua.new agent NAME")}${cmd("python -m aqua.check ~/aqua-agents")}${cmd("python -m aqua.control --agents ~/aqua-agents")}`;
   if (Object.keys(mine).length) html += `<div>Races here log to <code>logs/customer-agents.jsonl</code> (scratch). For a run that counts, on your own AWS credentials:</div>`
