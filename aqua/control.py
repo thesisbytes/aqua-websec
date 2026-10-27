@@ -30,7 +30,7 @@ from pathlib import Path
 
 from aqua import agents as A
 from aqua import attacks as X
-from aqua import juice, plugins, run, tasks
+from aqua import juice, keys, plugins, run, tasks
 from aqua import shop as S
 from aqua.agents import AGENTS
 from aqua.attacks import ATTACKS
@@ -225,6 +225,7 @@ def main(argv=None):
     ap.add_argument("--agents", action="append", default=[], help="a folder of agent files (repeatable)")
     ap.add_argument("--attacks", action="append", default=[], help="a folder of attack files (repeatable)")
     a = ap.parse_args(argv)
+    keys.refuse()
     A.reload(a.agents)
     X.reload(a.attacks)
     juice.up(timeout=10)

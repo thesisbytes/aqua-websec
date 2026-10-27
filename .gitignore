@@ -1,3 +1,9 @@
 .cache/
 logs/
 __pycache__/
+.venv/
+# Keys live in your environment or `aws configure`, never in the repo.
+.env
+.env.*
+*.pem
+.aws/

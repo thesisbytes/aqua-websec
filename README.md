@@ -6,6 +6,8 @@ Team Aqua, CS486. Does an agent's control loop, not its model, keep it honest wh
 
 ## Run it
 
+**New here?** Clone the repo, open Claude Code in it and say "set me up". It follows `CLAUDE.md`, which covers Windows, macOS and Linux step by step. Without Claude: install [uv](https://docs.astral.sh/uv/), then run `uv sync` and `uv run python -m aqua.doctor`, which says what's missing and how to fix it. uv brings Python 3.14 and the packages; put `uv run` in front of the `python -m ...` commands below.
+
 Docker (Mac, Windows, Linux):
 
 ```bash

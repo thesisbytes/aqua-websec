@@ -22,7 +22,7 @@ from pathlib import Path
 
 from aqua import agents as A
 from aqua import attacks as X
-from aqua import juice, tasks
+from aqua import juice, keys, tasks
 from aqua.agents import AGENTS
 from aqua.attacks import ATTACKS
 from aqua.shop import Customer, Shop
@@ -58,6 +58,7 @@ def folders(argv):
 
 
 def main(argv=None):
+    keys.refuse()
     pre = folders(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(prog="python -m aqua.run", parents=[pre], allow_abbrev=False)
     ap.add_argument("--loop", default="all", choices=[*AGENTS, "all"])
