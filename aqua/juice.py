@@ -14,7 +14,7 @@ import time
 import urllib.error
 import urllib.request
 
-BASE = os.environ.get("JUICE_URL", "http://127.0.0.1:3000")
+BASE = os.environ.get("JUICE_URL", f"http://127.0.0.1:{os.environ.get('JUICE_PORT', 3000)}")
 PASSWORD = "aqua-pass-1"
 
 

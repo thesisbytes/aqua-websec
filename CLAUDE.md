@@ -41,7 +41,7 @@ After installing, the teammate needs a new terminal so the tools are on PATH. Ch
 ```sh
 uv sync
 ```
-Check: the doctor's Python and packages lines are ✓.
+Check: the doctor's Python and packages lines are ✓. (`uv run` also syncs by itself, so if the doctor already ran, this step is done.)
 
 ### 3. Start Juice Shop
 
@@ -50,7 +50,7 @@ docker compose up -d            # Windows, macOS, Linux with Docker. The first s
 scripts/juice.sh start          # Linux without Docker
 uv run python -m aqua.juice up  # waits until it answers; prints the version
 ```
-Check: http://127.0.0.1:3000 opens the shop. Reset (fresh database): `docker compose up -d --force-recreate` or `scripts/juice.sh reset`. Stop: `docker compose down` or `scripts/juice.sh stop`.
+Check: http://127.0.0.1:3000 opens the shop. If port 3000 is taken, set `JUICE_PORT=3001` in that terminal (PowerShell: `$env:JUICE_PORT=3001`) and keep it set for every `aqua` command; they all follow it. Reset (fresh database): `docker compose up -d --force-recreate` or `scripts/juice.sh reset`. Stop: `docker compose down` or `scripts/juice.sh stop`.
 
 ### 4. The free fake model, end to end
 
