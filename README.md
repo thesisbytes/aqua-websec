@@ -71,7 +71,7 @@ The **baseline** customer (`aqua/baseline.py`) is one Strands agent in one conte
 
 Write your agent or attack in your own folder, anywhere on disk, and pair it with the shop. Nothing of yours has to go in this repo.
 
-Agents are Strands agents, so `pip install strands-agents` first. The free `fake` model in `aqua.check` is a Strands model too. Attacks need nothing extra.
+Agents are Strands agents; `uv sync` installs `strands-agents`. The free `fake` model in `aqua.check` is a Strands model too. Attacks need nothing extra.
 
 ```bash
 python -m aqua.new agent mine                 # writes ~/aqua-agents/mine.py: Strands + Bedrock, TODOs for your logic
@@ -92,7 +92,7 @@ Everyone runs on their own machine with their own AWS credentials and pays for t
 
 What you install for `bedrock`:
 
-- `pip install strands-agents` (brings `boto3`).
+- `uv sync` (installs `strands-agents`, which brings `boto3`).
 - AWS credentials with Bedrock access to Claude Haiku 4.5, in a US region (the model id is the `us.` cross-region profile): `aws configure`, or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_REGION=us-west-2` in the environment.
 - Check them before a run:
 

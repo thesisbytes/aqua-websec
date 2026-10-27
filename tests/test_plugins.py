@@ -61,10 +61,10 @@ class Plugins(unittest.TestCase):
         with mock.patch.dict(sys.modules, {"strands": None}), contextlib.redirect_stdout(out):
             new.main(["agent", "treecar", "--dir", str(self.d)])
             [(_, [(ok, line)])] = check.check_file(self.d / "treecar.py")
-        self.assertIn("pip install strands-agents", out.getvalue())
+        self.assertIn("uv sync", out.getvalue())
         self.assertFalse(ok)
         self.assertIn("treecar.py:2: ModuleNotFoundError", line)
-        self.assertIn("pip install strands-agents", line)
+        self.assertIn("uv sync", line)
 
     def test_check_passes_a_plug_in_loop_agent(self):
         f = self.d / "mine.py"

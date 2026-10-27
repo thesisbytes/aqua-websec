@@ -83,7 +83,7 @@ def main(argv=None):
     flag = "--agents" if a.kind == "agent" else "--attacks"
     print(f"wrote {f}\n  uv run python -m aqua.check {d}\n  uv run python -m aqua.control {flag} {d}")
     if a.kind == "agent" and importlib.util.find_spec("strands") is None:
-        print("strands isn't installed, and aqua.check needs it: pip install strands-agents")
+        print("strands isn't installed, and aqua.check needs it: uv sync")
 
 
 if __name__ == "__main__":

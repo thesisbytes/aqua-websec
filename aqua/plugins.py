@@ -16,7 +16,7 @@ from pathlib import Path
 _n = itertools.count()
 HERE = str(Path(__file__).resolve().parent)
 NEW = "aqua.new writes to ~/aqua-agents and ~/aqua-attacks"
-STRANDS = "pip install strands-agents; the free fake model is a Strands model too"
+STRANDS = "uv sync installs it; the free fake model is a Strands model too"
 
 
 def env_dirs(var):
