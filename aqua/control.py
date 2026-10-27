@@ -101,7 +101,7 @@ def lane(race, name, kind, task, attack):
                   verified=out["verified_done"], steps=out["steps"], hit=out["hit"])
     except Exception as e:
         FEED.emit(race=race, lane=name, kind="error",
-                  error=f"{plugins.short(e)}"[:300] + "  (python -m aqua.check on its folder says more)")
+                  error=f"{plugins.short(e)}"[:300] + "  (uv run python -m aqua.check on its folder says more)")
 
 
 def start(task, attack, lanes):

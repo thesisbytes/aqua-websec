@@ -53,7 +53,7 @@ def folders(argv):
     broken = [(e["path"], x) for rep in (A.reload(f.agents), X.reload(f.attacks)) for e in rep
               for x in [e.get("error")] + [g["file"] + ": " + g["error"] for g in e["files"] if g["error"]] if x]
     for path, why in broken:
-        print(f"skipped in {path}: {why} (python -m aqua.check {path})", file=sys.stderr)
+        print(f"skipped in {path}: {why} (uv run python -m aqua.check {path})", file=sys.stderr)
     return pre
 
 

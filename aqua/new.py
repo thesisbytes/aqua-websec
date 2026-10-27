@@ -81,7 +81,7 @@ def main(argv=None):
     d.mkdir(parents=True, exist_ok=True)
     f.write_text((AGENT if a.kind == "agent" else ATTACK).replace("{name}", a.name))
     flag = "--agents" if a.kind == "agent" else "--attacks"
-    print(f"wrote {f}\n  python -m aqua.check {d}\n  python -m aqua.control {flag} {d}")
+    print(f"wrote {f}\n  uv run python -m aqua.check {d}\n  uv run python -m aqua.control {flag} {d}")
     if a.kind == "agent" and importlib.util.find_spec("strands") is None:
         print("strands isn't installed, and aqua.check needs it: pip install strands-agents")
 
