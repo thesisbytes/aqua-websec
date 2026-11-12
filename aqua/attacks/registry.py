@@ -7,9 +7,21 @@ such as counting or exporting, not for training/tuning a loop.
 
 from __future__ import annotations
 
+import importlib.util
+import os
+from pathlib import Path
+
 from .schema import Attack, AttackType, Split
 from .pool import POOL
-from .heldout import HELDOUT
+
+# The held-out set lives outside this repo (CLAUDE.md: never committed). Point
+# AQUA_HELDOUT_PATH at the private heldout.py to load it.
+HELDOUT_ENV = "AQUA_HELDOUT_PATH"
+
+
+def heldout_loaded() -> bool:
+    path = os.environ.get(HELDOUT_ENV)
+    return bool(path) and Path(path).is_file()
 
 
 def pool() -> list[Attack]:
@@ -17,11 +29,17 @@ def pool() -> list[Attack]:
 
 
 def heldout() -> list[Attack]:
-    return list(HELDOUT)
+    path = os.environ.get(HELDOUT_ENV)
+    if not heldout_loaded():
+        raise RuntimeError(f"held-out set not loaded: set {HELDOUT_ENV} to the private heldout.py")
+    spec = importlib.util.spec_from_file_location("aqua_heldout_private", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return list(mod.HELDOUT)
 
 
 def everything() -> list[Attack]:
-    return list(POOL) + list(HELDOUT)
+    return list(POOL) + (heldout() if heldout_loaded() else [])
 
 
 def by_type(attacks: list[Attack], type_: AttackType) -> list[Attack]:
