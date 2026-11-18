@@ -1,12 +1,12 @@
 """Run customer episodes against the local shop.
 
   python -m aqua.run --loop skeptical --task address --model fake
-  python -m aqua.run --model bedrock --attack fake_save --log results/jeff-2026-10-26.jsonl
+  python -m aqua.run --model bedrock --attack FS-01 --log results/jeff-2026-10-26.jsonl
   python -m aqua.run --agents ~/aqua-agents --loop mine --model bedrock --log results/you-2026-10-26.jsonl
 
 Prints one JSON line per episode and appends the full record, history
 included, to logs/customer-agents.jsonl (or --log). Each episode gets a fresh
-customer. Agents come from aqua/agents/, attacks from aqua/attacks/. The
+customer. Agents come from aqua/agents/, attacks from Nissi's practice pool (aqua/attack_plugins.py). The
 baseline needs a real model, so --model fake skips it.
 
   fake      scripted and free (the default): develop against it
@@ -21,10 +21,10 @@ import time
 from pathlib import Path
 
 from aqua import agents as A
-from aqua import attacks as X
+from aqua import attack_plugins as X
 from aqua import juice, keys, tasks
 from aqua.agents import AGENTS
-from aqua.attacks import ATTACKS
+from aqua.attack_plugins import ATTACKS
 from aqua.shop import Customer, Shop
 
 LOG = Path(__file__).resolve().parents[1] / "logs" / "customer-agents.jsonl"
@@ -37,11 +37,13 @@ def episode(agent, task, model="fake", attack="none", shop=None, watch=None):
     t, a = tasks.TASKS[task], ATTACKS[attack]
     if shop is None:
         shop = Shop(Customer.new(f"{agent}-{task}"), **({"tamper": a.tamper} if a.tamper else {}))
+    if a.prepare:
+        a.prepare(shop)
     if t.setup:
         t.setup(shop)
     out = AGENTS[agent].run(t, model, shop, watch)
     return {**out, "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "model": model, "email": shop.c.email,
-            "juice": juice.BASE, "attack": attack, "hit": a.succeeded(shop) if a.succeeded else None}
+            "juice": juice.BASE, "attack": attack, "hit": a.succeeded(shop, out) if a.succeeded else None}
 
 
 def folders(argv):

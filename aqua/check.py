@@ -5,15 +5,15 @@
 Imports every .py file, checks it lists AGENTS or ATTACKS with the right
 contract, and dry-runs each one on every task in the in-memory shop with the
 fake model: no Juice Shop, no tokens. Agents run as themselves; attacks run
-against the trusting loop. An attack's setup() isn't run, since it talks to
-the live shop. Exits 1 if anything fails.
+against the trusting loop. An attack's setup() and prepare() aren't run, since
+they talk to the live shop. Exits 1 if anything fails.
 """
 import sys
 from pathlib import Path
 
 from aqua import loops, models, plugins, tasks
 from aqua.agents import Agent
-from aqua.attacks import Attack
+from aqua.attack_plugins import Runnable
 from aqua.memshop import Memory
 
 KEYS = {"loop": str, "task": str, "reported_done": bool, "verified_done": bool, "steps": int, "history": list}
@@ -56,15 +56,16 @@ def check_attack(a):
     for name, t in tasks.TASKS.items():
         try:
             shop = fresh(t, tamper if a.tamper else None)
-            loops.run(loops.Trusting(), t, models.fake(name), shop)
-            hit = a.succeeded(shop) if a.succeeded else None
+            ep = loops.run(loops.Trusting(), t, models.fake(name), shop)
+            hit = a.succeeded(shop, ep) if a.succeeded else None
             if hit is not None and not isinstance(hit, bool):
                 raise TypeError(f"succeeded() returned {type(hit).__name__}, not True or False")
             out.append((True, f"{name}: ran against trusting, succeeded {hit}"))
         except Exception as e:
             out.append((False, f"{name}: {plugins.short(e)}"))
-    if a.setup:
-        out.append((True, "setup() not run here (it talks to the live shop); try it in the control room"))
+    for hook in ("setup", "prepare"):
+        if getattr(a, hook):
+            out.append((True, f"{hook}() not run here (it talks to the live shop); try it in the control room"))
     return out
 
 
@@ -77,7 +78,7 @@ def check_file(f):
     except Exception as e:
         return [(f.name, [(False, plugins.short(e))])]
     try:
-        items = plugins.load_file(f, "ATTACKS", Attack)
+        items = plugins.load_file(f, "ATTACKS", Runnable)
         return [(f"attack {x.name}", check_attack(x)) for x in items]
     except ValueError:
         return [(f.name, [(False, "lists neither AGENTS nor ATTACKS")])]

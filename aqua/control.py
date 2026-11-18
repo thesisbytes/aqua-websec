@@ -29,11 +29,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from aqua import agents as A
-from aqua import attacks as X
+from aqua import attack_plugins as X
 from aqua import juice, keys, plugins, run, tasks
 from aqua import shop as S
 from aqua.agents import AGENTS
-from aqua.attacks import ATTACKS
+from aqua.attack_plugins import ATTACKS
 from aqua.shop import Customer, Shop
 
 HOST = os.environ.get("AQUA_CONTROL_HOST", "127.0.0.1")

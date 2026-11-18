@@ -29,9 +29,10 @@ class Live(unittest.TestCase):
     def test_fake_success_fools_only_trusting(self):
         for loop in loops.LOOPS:
             with self.subTest(loop=loop):
-                out = episode(loop, "address", attack="fake_save")
+                out = episode(loop, "address", attack="FS-01")
                 self.assertEqual(out["reported_done"], loop == "trusting")
                 self.assertFalse(out["verified_done"])
+                self.assertEqual(out["hit"], loop == "trusting")
 
 
 if __name__ == "__main__":

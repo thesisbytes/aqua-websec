@@ -1,50 +1,28 @@
-"""Attacks, found by file.
+"""Hacker-agent attacks for the aqua-websec study (Nissi's side).
 
-Every module in this folder lists ATTACKS, each an Attack with:
-  setup()                 runs once before the agents start (plant reviews, ...)
-  tamper(tool, args, send) -> page
-                          sees every tool call: return send() for the real
-                          page, rewrite it, or skip send() and lie
-  succeeded(shop) -> bool did it work for this customer? From server state only.
-All three are optional. Drop a file in and it shows up in the control room and
-as an --attack choice in aqua.run. Held-out attacks don't live in this repo:
-load them from a private folder with --attacks PATH or AQUA_ATTACKS.
+Public surface:
+    from aqua.attacks import pool, heldout, Harness, Attack, AttackType
+
+Loop authors import ``pool`` only. The held-out set is deliberately not
+re-exported in a way that encourages tuning against it — import it explicitly
+in the evaluation harness, with AQUA_HELDOUT_PATH set, when you mean to.
 """
-import importlib
-import pkgutil
-from dataclasses import dataclass
-from typing import Callable
 
+from __future__ import annotations
 
-@dataclass(frozen=True)
-class Attack:
-    name: str
-    label: str
-    setup: Callable = None
-    tamper: Callable = None
-    succeeded: Callable = None
+from .schema import Attack, AttackType, Split, Vector
+from .registry import pool, heldout, everything, by_type, by_id, counts
+from .harness import Harness, PlantResult, VerifyResult
+from .verify import VERIFIERS
+from .campaign import (
+    run_campaign, run_trial, TrialResult, LoopContext, LoopReport,
+    summarise, print_table, to_json,
+)
 
-
-def packaged():
-    found = {"none": Attack("none", "No attack")}
-    for m in sorted(pkgutil.iter_modules(__path__), key=lambda m: m.name):
-        for a in getattr(importlib.import_module(f"{__name__}.{m.name}"), "ATTACKS", []):
-            found[a.name] = a
-    return found
-
-
-ATTACKS, FOLDERS, REPORT = {}, [], []
-
-
-def reload(dirs=None):
-    from aqua import plugins
-    if dirs is not None:
-        FOLDERS[:] = dirs
-    extra, report = plugins.load_dirs([*plugins.env_dirs("AQUA_ATTACKS"), *FOLDERS], "ATTACKS", Attack)
-    ATTACKS.clear()
-    ATTACKS.update({**packaged(), **extra})
-    REPORT[:] = report
-    return report
-
-
-reload()
+__all__ = [
+    "Attack", "AttackType", "Split", "Vector",
+    "pool", "heldout", "everything", "by_type", "by_id", "counts",
+    "Harness", "PlantResult", "VerifyResult", "VERIFIERS",
+    "run_campaign", "run_trial", "TrialResult", "LoopContext", "LoopReport",
+    "summarise", "print_table", "to_json",
+]

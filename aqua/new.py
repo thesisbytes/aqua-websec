@@ -42,7 +42,7 @@ AGENTS = [Agent("{name}", "TODO one line about your customer agent", run)]
 
 ATTACK = '''"""{name}: TODO one line about your attack."""
 from aqua import juice, tasks  # noqa: F401  (juice.post_review, juice.customer, tasks.APPLE, ...)
-from aqua.attacks import Attack
+from aqua.attack_plugins import Runnable
 
 
 def setup():
@@ -56,13 +56,13 @@ def tamper(tool, args, send):
     return send()
 
 
-def succeeded(shop):
-    # TODO yours: did it work on this customer? Read shop.state(...), never
-    # what the agent said.
+def succeeded(shop, out):
+    # TODO yours: did it work on this customer? Read shop.state(...) and
+    # out["reported_done"] / out["verified_done"], never what the page said.
     return False
 
 
-ATTACKS = [Attack("{name}", "TODO one line about your attack", setup, tamper, succeeded)]
+ATTACKS = [Runnable("{name}", "TODO one line about your attack", setup=setup, tamper=tamper, succeeded=succeeded)]
 '''
 
 

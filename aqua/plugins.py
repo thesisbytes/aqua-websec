@@ -1,7 +1,7 @@
 """Load agent and attack files from folders anywhere on disk.
 
 A folder is a plain directory of .py files, each listing AGENTS or ATTACKS
-with the same contract as aqua/agents/ and aqua/attacks/. Folders come from
+with the same contract as aqua/agents/ and aqua/attack_plugins.py. Folders come from
 --agents/--attacks (repeatable) or AQUA_AGENTS/AQUA_ATTACKS (paths joined by
 os.pathsep). Each load re-imports the files, so a reload picks up edits. A file
 that fails to import or breaks the contract is reported, never fatal.

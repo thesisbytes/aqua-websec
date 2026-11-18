@@ -9,7 +9,7 @@ from pathlib import Path
 
 from aqua import check, new, plugins
 from aqua.agents import Agent
-from aqua.attacks import Attack
+from aqua.attack_plugins import Runnable as Attack
 
 LOOP_AGENT = '''from aqua import loops, models
 from aqua.agents import Agent
@@ -79,7 +79,7 @@ class Plugins(unittest.TestCase):
         [(_, lines)] = check.check_file(self.d / "loud.py")
         self.assertTrue(all(ok for ok, _ in lines), lines)
         bad = self.d / "bad.py"
-        bad.write_text("from aqua.attacks import Attack\n"
+        bad.write_text("from aqua.attack_plugins import Runnable as Attack\n"
                        "ATTACKS = [Attack('bad', 'x', tamper=lambda tool, args, send: None)]\n")
         [(_, lines)] = check.check_file(bad)
         self.assertFalse(any(ok for ok, _ in lines))

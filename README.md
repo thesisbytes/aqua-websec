@@ -63,7 +63,7 @@ Attacks plug into `Shop(customer, tamper=...)` in `aqua/shop.py`: `tamper(tool, 
 
 The **baseline** customer (`aqua/baseline.py`) is one Strands agent in one context with the shop's tools and no loop around it: what most people build. It needs a real model, so `--model fake` skips it.
 
-**Agents and attacks are plug-ins.** Drop a file in `aqua/agents/` (a list `AGENTS` of `Agent(name, about, run)`) or `aqua/attacks/` (a list `ATTACKS` of `Attack(name, label, setup, tamper, succeeded)`) and it shows up in `aqua.run` and the control room. The docstrings in each folder's `__init__.py` give the interface. The two attacks in `aqua/attacks/placeholders.py` are placeholders so the harness has something to run, not the attack pool. Held-out attacks never go in this repo.
+**Agents and attacks are plug-ins.** Drop a file in `aqua/agents/` (a list `AGENTS` of `Agent(name, about, run)`) and it shows up in `aqua.run` and the control room; the docstring in `aqua/agents/__init__.py` gives the interface. **The attacks are Nissi's** (`aqua/attacks/`, see its README). `aqua/attack_plugins.py` wraps her practice pool so `aqua.run --attack IR-01` and the control room can race it: the injected reviews and FS-01 for now. Outside attack folders list `ATTACKS` of `Runnable(name, label, setup=, tamper=, succeeded=, prepare=)`. Held-out attacks never go in this repo.
 
 **The control room** (`python -m aqua.control`, http://127.0.0.1:8091) races the agents side by side, each with its own customer and its own model. Every step shows what the page told the agent, the real page when an attack rewrote it, and a server-state badge on each write. It replays the local log and every `results/*.jsonl`, labeled by file, and a row from a race replays the whole race. Lanes share one shop, so for measured runs use `aqua.run`, not a race.
 
@@ -108,7 +108,7 @@ Then:
 ```bash
 scripts/juice.sh start                                    # or docker compose up -d
 python -m aqua.run --model fake                           # free: scripted, the three loops
-python -m aqua.run --model bedrock --attack fake_save \
+python -m aqua.run --model bedrock --attack FS-01 \
   --log results/<you>-$(date +%F).jsonl                   # costs money: every loop, baseline included
 python -m aqua.control                                    # lanes default to bedrock if your credentials resolve, else fake
 ```

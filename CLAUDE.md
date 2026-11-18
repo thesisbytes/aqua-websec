@@ -98,7 +98,7 @@ Held-out attacks keep the experiment blind: the people writing the loops must no
 ```sh
 uv run python -m aqua.doctor                                        # setup check
 uv run python -m aqua.run --loop skeptical --task address --model fake   # one episode
-uv run python -m aqua.run --model bedrock --attack fake_save --log results/<name>-<date>.jsonl   # paid
+uv run python -m aqua.run --model bedrock --attack FS-01 --log results/<name>-<date>.jsonl   # paid
 uv run python -m unittest                                           # all tests
 uv run python -m unittest tests.test_loops                          # one test module
 uv run python -m aqua.juice products | solved                       # poke the shop
@@ -110,7 +110,7 @@ uv run python -m aqua.juice products | solved                       # poke the s
 - `aqua/loops.py`: trusting, careful and skeptical, which share one `turn_input()`, so every loop sees the same input. `aqua/baseline.py` is a single Strands agent with no loop.
 - `aqua/models.py`: the scripted `fake` and Bedrock (Haiku 4.5) behind one call. `aqua/kit.py` gives plug-in agents a Strands model, the shop's tools and the scorer.
 - `aqua/tasks.py`: four shopping tasks, each scored from server state. `aqua/run.py` runs episodes and writes JSONL.
-- `aqua/agents/` and `aqua/attacks/` are plug-in folders. `aqua/plugins.py` loads outside folders, `aqua/new.py` writes skeletons, and `aqua/check.py` dry-runs them.
+- `aqua/attacks/` is Nissi's: the attack pool, planting harness, verifiers and campaign runner (its README). `aqua/attack_plugins.py` wraps her practice pool so `aqua.run` and the control room can race it, never the held-out set. `aqua/agents/` is the agents' plug-in folder. `aqua/plugins.py` loads outside folders, `aqua/new.py` writes skeletons, and `aqua/check.py` dry-runs them.
 - `aqua/control.py` and `control.html`: the control room. It races lanes live and replays `logs/` and every `results/*.jsonl`.
 - `scripts/sandbox.cjs` is preloaded into Juice Shop and blocks every outbound connection. Don't loosen it.
 
