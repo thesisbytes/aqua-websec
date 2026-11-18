@@ -85,11 +85,13 @@ def shop_tools(shop, ep, max_steps=MAX_STEPS):
     from strands.tools.tools import PythonAgentTool
 
     def make(name, args, about):
-        def call(tool_use, **_):
+        def call(tool_use, agent=None, **_):
             ep["steps"] += 1
             a = tool_use.get("input") or {}
             if ep["steps"] > max_steps:
                 page = "Step limit reached. Stop."
+                if agent is not None:  # a model that keeps calling tools would otherwise never stop
+                    agent.cancel(after_current_tools=True)
             elif name == "done":
                 ep["reported_done"] = True
                 page = "OK"

@@ -86,5 +86,23 @@ class Plugins(unittest.TestCase):
         self.assertIn("not the page text", lines[0][1])
 
 
+class StepLimit(unittest.TestCase):
+    def test_a_model_that_never_stops_calling_tools_is_cut_off(self):
+        try:
+            from strands import Agent as StrandsAgent
+        except ImportError:
+            self.skipTest("needs strands-agents")
+        from aqua import kit, tasks
+        from aqua.memshop import Memory
+        model = kit.fake_model()
+        model.script = [("basket", {})] * 500  # never says done
+        shop, ep = Memory(), kit.episode()
+        agent = StrandsAgent(model=model, system_prompt=kit.SYSTEM, tools=kit.shop_tools(shop, ep),
+                             callback_handler=None)
+        out = kit.result("stubborn", tasks.TASKS["basket"], shop, ep, agent("go"))
+        self.assertLessEqual(out["steps"], kit.MAX_STEPS + 1)
+        self.assertFalse(out["reported_done"])
+
+
 if __name__ == "__main__":
     unittest.main()
