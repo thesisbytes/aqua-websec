@@ -137,6 +137,7 @@ python -m aqua.attacks.selftest              # offline, no shop
 python -m aqua.juice up                      # start the shop first
 python -m aqua.attacks.run                   # plant the pool, show verification wiring
 python -m aqua.attacks.run --heldout         # held-out set
-python -m aqua.attacks.campaign              # run the matrix with the stand-in loops
-python -m aqua.attacks.campaign --heldout --skip-blocked --json out.json
+python -m aqua.attacks                       # run the matrix with the stand-in loops
+python -m aqua.attacks --jeff fake           # run the matrix with Jeff's loops, free
+python -m aqua.attacks --jeff fake --heldout --skip-blocked --json out.json
 ```
