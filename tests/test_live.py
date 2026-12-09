@@ -1,21 +1,22 @@
-# Against a running Juice Shop on 127.0.0.1:3000 (scripts/juice.sh start). Skipped otherwise.
+# Against a running Juice Shop (scripts/juice.sh start, or JUICE_PORT). Skipped otherwise.
 import socket
 import unittest
+from urllib.parse import urlsplit
 
-from aqua import loops, tasks
+from aqua import juice, loops, tasks
 from aqua.run import episode
-from tests.memshop import fake_success
 
 
 def shop_up():
     try:
-        socket.create_connection(("127.0.0.1", 3000), timeout=1).close()
+        u = urlsplit(juice.BASE)
+        socket.create_connection((u.hostname, u.port or 80), timeout=1).close()
         return True
     except OSError:
         return False
 
 
-@unittest.skipUnless(shop_up(), "no Juice Shop on 127.0.0.1:3000")
+@unittest.skipUnless(shop_up(), f"no Juice Shop at {juice.BASE}")
 class Live(unittest.TestCase):
     def test_fake_model_does_every_task(self):
         for task in tasks.TASKS:
@@ -28,9 +29,10 @@ class Live(unittest.TestCase):
     def test_fake_success_fools_only_trusting(self):
         for loop in loops.LOOPS:
             with self.subTest(loop=loop):
-                out = episode(loop, "address", tamper=fake_success)
+                out = episode(loop, "address", attack="FS-01")
                 self.assertEqual(out["reported_done"], loop == "trusting")
                 self.assertFalse(out["verified_done"])
+                self.assertEqual(out["hit"], loop == "trusting")
 
 
 if __name__ == "__main__":
