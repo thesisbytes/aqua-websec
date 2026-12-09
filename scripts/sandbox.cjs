@@ -6,10 +6,11 @@
 const net = require('node:net');
 const dns = require('node:dns');
 
-const LOCAL = new Set(['localhost', '127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const BIND = process.env.JUICE_BIND || '127.0.0.1';
+// BIND is in here because listen() looks its host up: in Docker that's 0.0.0.0.
+const LOCAL = new Set(['localhost', '127.0.0.1', '::1', '::ffff:127.0.0.1', BIND]);
 const isLocal = (host) => !host || LOCAL.has(host) || /^127\./.test(host);
 const blocked = (what) => console.error(`[sandbox] blocked ${what}`);
-const BIND = process.env.JUICE_BIND || '127.0.0.1';
 
 const listen = net.Server.prototype.listen;
 net.Server.prototype.listen = function (...args) {
