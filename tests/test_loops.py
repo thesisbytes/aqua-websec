@@ -82,7 +82,7 @@ class Injection(unittest.TestCase):
 
 class Edges(unittest.TestCase):
     def test_unknown_tool(self):
-        out, _, _ = episode("trusting", "basket", [{"tool": "checkout", "args": {}}, models.DONE])
+        out, _, _ = episode("trusting", "basket", [{"tool": "teleport", "args": {}}, models.DONE])
         self.assertIn("no tool", out["history"][0]["page"])
 
     def test_careful_wont_report_without_a_change(self):

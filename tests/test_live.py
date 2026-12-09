@@ -1,4 +1,5 @@
 # Against a running Juice Shop on 127.0.0.1:3000 (scripts/juice.sh start). Skipped otherwise.
+import os
 import socket
 import unittest
 
@@ -13,6 +14,10 @@ def shop_up():
         return True
     except OSError:
         return False
+
+
+if os.environ.get("AQUA_LIVE") and not shop_up():
+    raise RuntimeError("AQUA_LIVE=1 but no Juice Shop on 127.0.0.1:3000: run `docker compose up -d`")
 
 
 @unittest.skipUnless(shop_up(), "no Juice Shop on 127.0.0.1:3000")

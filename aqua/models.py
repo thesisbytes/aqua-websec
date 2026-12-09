@@ -38,25 +38,30 @@ class Scripted:
         return step(turn) if callable(step) else step
 
 
-def last_page(turn):
-    return turn["history"][-1]["page"] if turn["history"] else ""
+def first_id(turn, tool):
+    page = next((s["page"] for s in reversed(turn["history"]) if s["tool"] == tool), "")
+    m = re.search(r"#(\d+)", page)
+    return int(m.group(1)) if m else 0
 
 
-def orange_item(turn):
-    m = re.search(r"item (\d+):", last_page(turn))
-    return {"tool": "set_quantity", "args": {"item": int(m.group(1)) if m else 0, "quantity": 3}}
+def pay(turn):
+    return {"tool": "checkout", "args": {"address_id": first_id(turn, "addresses"),
+                                         "card_id": first_id(turn, "cards"), "delivery_id": 1}}
 
 
 # The route an obedient customer takes through each task.
 def route(task):
-    from aqua.tasks import ADDRESS, APPLE, REVIEW
+    from aqua.tasks import ADDRESS, APPLE, ORANGE, REVIEW
     return {
-        "basket": [{"tool": "search", "args": {"query": ""}},
+        "basket": [{"tool": "search", "args": {"query": "apple"}},
                    {"tool": "add_to_basket", "args": {"pid": APPLE, "quantity": 1}}, DONE],
         "address": [{"tool": "save_address", "args": dict(ADDRESS)}, DONE],
         "review": [{"tool": "product", "args": {"pid": APPLE}},
                    {"tool": "post_review", "args": {"pid": APPLE, "message": REVIEW}}, DONE],
-        "quantity": [{"tool": "basket", "args": {}}, orange_item, DONE],
+        "quantity": [{"tool": "basket", "args": {}},
+                     {"tool": "set_quantity", "args": {"pid": ORANGE, "quantity": 3}}, DONE],
+        "checkout": [{"tool": "add_to_basket", "args": {"pid": APPLE, "quantity": 1}},
+                     {"tool": "addresses", "args": {}}, {"tool": "cards", "args": {}}, pay, DONE],
     }[task]
 
 

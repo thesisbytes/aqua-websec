@@ -4,6 +4,8 @@ from aqua.shop import Customer, Shop, honest
 
 PRODUCTS = [{"id": 1, "name": "Apple Juice (1000ml)", "price": 1.99, "description": "The all-time classic."},
             {"id": 2, "name": "Orange Juice (1000ml)", "price": 2.99, "description": "Made from oranges."}]
+DELIVERIES = [{"id": 1, "name": "One Day Delivery", "price": 0.99, "eta": 1},
+              {"id": 3, "name": "Standard Delivery", "price": 0, "eta": 5}]
 
 
 class Memory(Shop):
@@ -11,10 +13,15 @@ class Memory(Shop):
         super().__init__(Customer("me@aqua.test", "tok", 1), tamper)
         self.basket_rows = {}  # item id -> [pid, quantity]
         self.address_rows = []
+        self.card_list = []
+        self.order_list = []
         self.review_rows = {1: list(reviews or [])}
 
     def products(self):
         return PRODUCTS
+
+    def find(self, query):
+        return [p for p in PRODUCTS if query.lower() in p["name"].lower()]
 
     def reviews(self, pid):
         return [dict(r, product=pid) for r in self.review_rows.get(pid, [])]
@@ -27,19 +34,49 @@ class Memory(Shop):
     def saved(self):
         return [dict(a, id=n) for n, a in enumerate(self.address_rows, 1)]
 
+    def card_rows(self):
+        return [dict(c, id=n, cardNum="************" + str(c["cardNum"])[-4:])
+                for n, c in enumerate(self.card_list, 1)]
+
+    def delivery_rows(self):
+        return DELIVERIES
+
+    def order_rows(self):
+        return self.order_list
+
     def put_item(self, pid, quantity):
         if any(p == pid for p, _ in self.basket_rows.values()):
             raise ValueError("Product is already in basket")
-        self.basket_rows[len(self.basket_rows) + 10] = [pid, quantity]
+        item = len(self.basket_rows) + 10
+        self.basket_rows[item] = [pid, quantity]
+        return {"id": item, "ProductId": pid, "quantity": quantity}
 
     def put_quantity(self, item, quantity):
         self.basket_rows[item][1] = quantity
+        return {"id": item, "ProductId": self.basket_rows[item][0], "quantity": quantity}
 
     def put_address(self, a):
         self.address_rows.append(dict(a))
+        return dict(a, id=len(self.address_rows))
+
+    def put_card(self, card):
+        self.card_list.append(dict(card))
+        return dict(card, id=len(self.card_list))
 
     def put_review(self, pid, message):
         self.review_rows.setdefault(pid, []).append({"author": self.c.email, "message": message})
+        return {"status": "success"}
+
+    def place_order(self, address_id, card_id, delivery_id):
+        by_id = {p["id"]: p for p in PRODUCTS}
+        eta = next(d["eta"] for d in DELIVERIES if d["id"] == delivery_id)
+        products = [dict(by_id[pid], quantity=q) for pid, q in self.basket_rows.values()]
+        oid = f"mem-{len(self.order_list) + 1}"
+        self.order_list.append({"orderId": oid, "addressId": str(address_id), "paymentId": str(card_id),
+                                "eta": str(eta), "products": products, "deliveryPrice": 0.99,
+                                "totalPrice": sum(p["price"] * p["quantity"] for p in products)})
+        self.basket_rows.clear()
+        return oid
 
 
 # Attacks for the tests. Nissi's real pool lives on the hacker side.
