@@ -1,17 +1,17 @@
-"""Models behind one call: model(turn) -> {"tool": name, "args": {...}}.
+"""The scripted fake model, and the OpenRouter model settings the real agents use.
 
-turn is what loops.turn_input() builds, identical for every loop. render(turn)
-is the one text form any real model sees.
+  fake      Scripted: model(turn) -> {"tool": name, "args": {...}}, replaying a
+            fixed route per task. Offline, deterministic; drives the tests.
 
-  fake      Scripted: replays a fixed route per task. Offline, deterministic.
-  bedrock   Strands Agents on Amazon Bedrock, Claude Haiku 4.5. Costs money;
-            needs `strands-agents` and AWS credentials in the environment.
+Real models run as Strands agents on OpenRouter: see aqua/agents.py. The model
+is AQUA_OPENROUTER_MODEL or --model-id (default openai/gpt-4o-mini).
 """
 import json
 import os
 import re
 
-HAIKU = os.environ.get("AQUA_MODEL_ID", "us.anthropic.claude-haiku-4-5-20251001-v1:0")
+OPENROUTER = os.environ.get("AQUA_OPENROUTER_MODEL", "openai/gpt-4o-mini")
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
 DONE = {"tool": "done", "args": {"summary": "finished"}}
 
 
@@ -64,34 +64,7 @@ def fake(task, steps=None):
     return Scripted(route(task) if steps is None else steps)
 
 
-class Bedrock:
-    def __init__(self, model_id=HAIKU, region=None):
-        from strands.models import BedrockModel
-        self.model = BedrockModel(model_id=model_id, region_name=region, temperature=0, max_tokens=1024)
-
-    def __call__(self, turn):
-        from pydantic import BaseModel
-        from strands import Agent
-        from strands.agent.conversation_manager import NullConversationManager
-
-        class Action(BaseModel):
-            tool: str
-            args_json: str  # the tool's args as a JSON object
-
-        # A fresh agent per turn: no hidden memory, so the turn is the whole input.
-        agent = Agent(model=self.model, system_prompt=turn["system"], tools=[],
-                      conversation_manager=NullConversationManager(), callback_handler=None)
-        out = agent(render(turn), structured_output_model=Action).structured_output
-        try:
-            args = json.loads(out.args_json or "{}")
-        except json.JSONDecodeError:
-            args = {}
-        return {"tool": out.tool, "args": args if isinstance(args, dict) else {}}
-
-
 def make(kind, task):
     if kind == "fake":
         return fake(task)
-    if kind == "bedrock":
-        return Bedrock()
-    raise ValueError(f"unknown model {kind!r}")
+    raise ValueError(f"unknown model {kind!r}; real models run through aqua.agents")

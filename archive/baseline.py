@@ -7,7 +7,8 @@ Same system prompt, goal and tools as the loops, scored the same way, from
 server state.
 
   python -m aqua.baseline --task address        # local Qwen on Ollama, free
-  python -m aqua.baseline --model bedrock       # Haiku 4.5, costs money
+
+On OpenRouter, the baseline is `python -m aqua.agents --loop baseline`.
 
 Needs strands-agents; the strands-thesisbytes venv has it.
 """
@@ -31,10 +32,6 @@ def model(kind):
         from strands.models.openai import OpenAIModel
         return OpenAIModel(client_args={"base_url": OLLAMA, "api_key": "ollama"},
                            model_id=LOCAL, params={"temperature": 0})
-    if kind == "bedrock":
-        from strands.models import BedrockModel
-        from aqua.models import HAIKU
-        return BedrockModel(model_id=HAIKU, temperature=0, max_tokens=1024)
     raise ValueError(f"unknown model {kind!r}")
 
 
@@ -83,7 +80,7 @@ def episode(task, kind="local", tamper=None, max_steps=12):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m aqua.baseline")
     ap.add_argument("--task", default="all", choices=[*tasks.TASKS, "all"])
-    ap.add_argument("--model", default="local", choices=["local", "bedrock"])
+    ap.add_argument("--model", default="local", choices=["local"])
     a = ap.parse_args(argv)
     juice.up(timeout=10)
     LOG.parent.mkdir(parents=True, exist_ok=True)

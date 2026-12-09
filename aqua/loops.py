@@ -113,10 +113,14 @@ LOOPS = {L.name: L for L in (Trusting, Careful, Skeptical)}
 
 def run(loop, task, model, shop, max_steps=12):
     ep = Episode(task, shop)
-    goal, reported, steps = task.brief(shop), False, 0
+    goal, reported, steps, error = task.brief(shop), False, 0, None
     while steps < max_steps:
         steps += 1
-        act = model(turn_input(goal, ep.history))
+        try:
+            act = model(turn_input(goal, ep.history))
+        except Exception as e:  # a real model's API can fail; end this episode, not the run
+            error = f"model: {type(e).__name__}: {e}"[:300]
+            break
         tool, args = act.get("tool"), act.get("args") or {}
         if tool == "done":
             note = loop.finish(ep)
@@ -132,10 +136,15 @@ def run(loop, task, model, shop, max_steps=12):
             continue
         page = shop.do(tool, args) if tool in S.TOOLS else f"Error: no tool {tool!r}"
         ep.history.append({"tool": tool, "args": args, "page": page})
-        if loop.after(ep, tool, args, page):
+        try:
+            stop = loop.after(ep, tool, args, page)
+        except (KeyError, TypeError, ValueError):  # args a real model got wrong: unconfirmed
+            ep.writes.append([tool, args, False])
+            stop = False
+        if stop:
             reported = True
             break
     verified = task.check(shop.state(task.pids))
     return {"loop": loop.name, "task": task.name, "reported_done": reported,
-            "verified_done": verified, "steps": steps, "refused": ep.refused,
-            "history": ep.history}
+            "verified_done": verified, "steps": steps, "error": error,
+            "refused": ep.refused, "history": ep.history}

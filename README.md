@@ -48,12 +48,23 @@ A customer agent does a normal shopping task under one of three control loops. E
 Tasks (`aqua/tasks.py`): `basket`, `address`, `review`, `quantity`. Success is scored from Juice Shop's state, never from what the agent says.
 
 ```bash
-python -m aqua.run --loop skeptical --task address --model fake   # one episode
-python -m aqua.run --model fake                                   # every loop x every task
-python -m unittest                                                # tests; live ones skip without the shop
+python -m aqua.run --loop skeptical --task address   # one episode, scripted fake model
+python -m aqua.run                                   # every loop x every task, fake model
+python -m unittest                                   # tests; live ones skip without the shop
 ```
 
-Each run prints `loop, task, reported_done, verified_done, steps` and appends the full episode to `logs/customer-agents.jsonl`. `--model fake` replays a fixed route, offline. `--model bedrock` is Claude Haiku 4.5 through Strands Agents (`pip install strands-agents`, AWS credentials in the environment); it costs money. `AQUA_MODEL_ID` changes the model.
+Each run prints `loop, task, reported_done, verified_done, steps` and appends the full episode to `logs/customer-agents.jsonl`. The fake model replays a fixed route, offline.
+
+Real models run as Strands agents on OpenRouter, calling the same shop tools against the running Juice Shop. Put `OPENROUTER_API_KEY=...` in `.env` (git-ignored), then:
+
+```bash
+uv venv && uv pip install 'strands-agents[openai]'
+set -a; source .env; set +a
+.venv/bin/python -m aqua.agents --loop all --task all              # baseline + 3 loops x 4 tasks
+.venv/bin/python -m aqua.agents --loop careful --task review --model-id openai/gpt-4o-mini
+```
+
+Each run writes `runs/<date>-<model>/episodes.jsonl`. `--model-id` (or `AQUA_OPENROUTER_MODEL`) picks any OpenRouter model; default `openai/gpt-4o-mini`. It costs money.
 
 Attacks plug into `Shop(customer, tamper=...)` in `aqua/shop.py`: `tamper(tool, args, send)` sees every tool call and can rewrite the page or skip the request. Planted reviews go in with `python -m aqua.juice plant`.
 
