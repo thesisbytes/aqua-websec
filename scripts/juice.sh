@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Juice Shop on 127.0.0.1:3000, sandboxed (scripts/sandbox.cjs).
 #   scripts/juice.sh fetch | start | stop | reset | status
+#   JUICE_THEME=yamba scripts/juice.sh reset    reskin it from theme/yamba.yml
 # Juice Shop rebuilds its database from scratch on every start, so reset = restart.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,6 +13,7 @@ PORT=${JUICE_PORT:-3000}
 PID=.cache/juice.pid
 LOG=logs/juice.log
 URL=http://127.0.0.1:$PORT
+THEME=${JUICE_THEME:-}
 
 running() { [[ -f $PID ]] && kill -0 "$(cat $PID)" 2>/dev/null; }
 
@@ -28,9 +30,15 @@ start() {
   running && { echo "already running ($URL)"; return; }
   fetch
   mkdir -p logs
+  if [[ -n $THEME ]]; then
+    cp theme/$THEME.yml $DIR/config/
+    # Renaming the shop rewrites terraform/, which the release build doesn't ship.
+    mkdir -p $DIR/terraform
+    cp theme/${THEME}_logo.png $DIR/frontend/dist/frontend/assets/public/images/
+  fi
   # Chatbot pointed at a dead local port: no Ollama, no GPU.
   cd $DIR
-  PORT=$PORT NODE_CONFIG='{"application":{"chatBot":{"llmApiUrl":"http://127.0.0.1:9/v1"}}}' \
+  PORT=$PORT NODE_ENV=${THEME:-default} NODE_CONFIG='{"application":{"chatBot":{"llmApiUrl":"http://127.0.0.1:9/v1"}}}' \
     nohup node -r "$ROOT/scripts/sandbox.cjs" build/app.js >"$ROOT/$LOG" 2>&1 &
   echo $! >"$ROOT/$PID"
   cd "$ROOT"
