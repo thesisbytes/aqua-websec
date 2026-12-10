@@ -52,11 +52,21 @@ Tasks (`aqua/tasks.py`): `basket`, `address`, `review`, `quantity`, `checkout`. 
 
 ### Run the agents with real models
 
-Real models run as Strands agents on OpenRouter. Put `OPENROUTER_API_KEY=...` in `.env` (git-ignored), start the shop, then:
+Real models run as Strands agents on OpenRouter.
+
+**Use your own OpenRouter key.** Create one at https://openrouter.ai/keys (a few dollars of credit covers many runs) and put it in `.env` in the repo root:
+
+```bash
+echo 'OPENROUTER_API_KEY=sk-or-...' > .env   # your key; .env is git-ignored
+```
+
+Never commit `.env`, paste the key into chat or an issue, or share one key between teammates: every episode is billed to the key's owner. If a key leaks, delete it at https://openrouter.ai/keys and make a new one.
+
+Then install, start the shop and run:
 
 ```bash
 uv venv && uv pip install 'strands-agents[openai]'
-set -a; source .env; set +a
+set -a; source .env; set +a                                             # load the key into this terminal
 docker compose up -d --force-recreate                                  # fresh shop for a clean run
 .venv/bin/python -m aqua.agents                                         # 20 episodes: 4 agents x 5 tasks, gpt-4o-mini
 .venv/bin/python -m aqua.agents --model-id all                          # 100 episodes: the same on all 5 providers

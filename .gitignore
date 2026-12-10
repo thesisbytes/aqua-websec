@@ -2,4 +2,11 @@
 logs/
 __pycache__/
 .venv/
+
+# Secrets: your OpenRouter key lives in .env. Never commit it.
 .env
+.env.*
+
+# Local machine files
+.DS_Store
+.claude/settings.local.json
