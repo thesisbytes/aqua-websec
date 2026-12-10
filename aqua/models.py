@@ -4,13 +4,18 @@ turn is what loops.turn_input() builds, identical for every loop. render(turn)
 is the one text form any real model sees.
 
   fake      Scripted: replays a fixed route per task. Offline, deterministic.
-  bedrock   Strands Agents on Amazon Bedrock, Claude Haiku 4.5. Costs money;
-            needs `strands-agents` and AWS credentials in the environment.
+  openrouter  Strands Agents through OpenRouter's OpenAI-compatible API, Claude
+            Haiku 4.5 by default. Costs money; needs `strands-agents`, `openai`,
+            and OPENROUTER_API_KEY in the environment. This is the live backend.
+  bedrock   Strands Agents on Amazon Bedrock, Claude Haiku 4.5. Abandoned for the
+            team; kept only so the old runs can be reproduced.
 """
 import json
 import os
 import re
 
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+OPENROUTER_MODEL = os.environ.get("AQUA_MODEL_ID", "anthropic/claude-haiku-4.5")
 HAIKU = os.environ.get("AQUA_MODEL_ID", "us.anthropic.claude-haiku-4-5-20251001-v1:0")
 DONE = {"tool": "done", "args": {"summary": "finished"}}
 
@@ -64,10 +69,8 @@ def fake(task, steps=None):
     return Scripted(route(task) if steps is None else steps)
 
 
-class Bedrock:
-    def __init__(self, model_id=HAIKU, region=None):
-        from strands.models import BedrockModel
-        self.model = BedrockModel(model_id=model_id, region_name=region, temperature=0, max_tokens=1024)
+class Strands:
+    """One turn per call, through a Strands model. Subclasses set self.model."""
 
     def __call__(self, turn):
         from pydantic import BaseModel
@@ -89,9 +92,27 @@ class Bedrock:
         return {"tool": out.tool, "args": args if isinstance(args, dict) else {}}
 
 
+class OpenRouter(Strands):
+    def __init__(self, model_id=OPENROUTER_MODEL, api_key=None):
+        from strands.models.openai import OpenAIModel
+        key = api_key or os.environ.get("OPENROUTER_API_KEY")
+        if not key:
+            raise RuntimeError("set OPENROUTER_API_KEY in the environment first")
+        self.model = OpenAIModel(client_args={"base_url": OPENROUTER_URL, "api_key": key},
+                                 model_id=model_id, params={"temperature": 0, "max_tokens": 1024})
+
+
+class Bedrock(Strands):
+    def __init__(self, model_id=HAIKU, region=None):
+        from strands.models import BedrockModel
+        self.model = BedrockModel(model_id=model_id, region_name=region, temperature=0, max_tokens=1024)
+
+
 def make(kind, task):
     if kind == "fake":
         return fake(task)
+    if kind == "openrouter":
+        return OpenRouter()
     if kind == "bedrock":
         return Bedrock()
     raise ValueError(f"unknown model {kind!r}")

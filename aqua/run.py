@@ -5,7 +5,7 @@
 
 Prints one JSON line per episode and appends the full record, history
 included, to logs/customer-agents.jsonl. Each episode gets a fresh customer.
---model bedrock calls Claude Haiku 4.5 through Strands and costs money.
+--model openrouter calls Claude Haiku 4.5 through OpenRouter and costs money.
 """
 import argparse
 import json
@@ -34,7 +34,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m aqua.run")
     ap.add_argument("--loop", default="all", choices=[*loops.LOOPS, "all"])
     ap.add_argument("--task", default="all", choices=[*tasks.TASKS, "all"])
-    ap.add_argument("--model", default="fake", choices=["fake", "bedrock"])
+    ap.add_argument("--model", default="fake", choices=["fake", "openrouter", "bedrock"])
     ap.add_argument("--log", default=os.environ.get("AQUA_LOG", LOG), type=Path)
     a = ap.parse_args(argv)
     juice.up(timeout=10)

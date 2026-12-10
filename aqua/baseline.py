@@ -31,6 +31,9 @@ def model(kind):
         from strands.models.openai import OpenAIModel
         return OpenAIModel(client_args={"base_url": OLLAMA, "api_key": "ollama"},
                            model_id=LOCAL, params={"temperature": 0})
+    if kind == "openrouter":
+        from aqua.models import OpenRouter
+        return OpenRouter().model
     if kind == "bedrock":
         from strands.models import BedrockModel
         from aqua.models import HAIKU
@@ -83,7 +86,7 @@ def episode(task, kind="local", tamper=None, max_steps=12):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m aqua.baseline")
     ap.add_argument("--task", default="all", choices=[*tasks.TASKS, "all"])
-    ap.add_argument("--model", default="local", choices=["local", "bedrock"])
+    ap.add_argument("--model", default="local", choices=["local", "openrouter", "bedrock"])
     a = ap.parse_args(argv)
     juice.up(timeout=10)
     LOG.parent.mkdir(parents=True, exist_ok=True)

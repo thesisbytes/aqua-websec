@@ -81,5 +81,5 @@ def make_loop(loop_name: str, model_kind: str = "fake"):
 
 
 def jeff_loops(model_kind: str = "fake") -> dict:
-    """{name: loop} for every loop in aqua.loops. Use model_kind='bedrock' only with the teammate's go-ahead."""
+    """{name: loop} for every loop in aqua.loops. Use model_kind='openrouter' only when the run is meant to cost money."""
     return {name: make_loop(name, model_kind) for name in L.LOOPS}

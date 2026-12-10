@@ -53,7 +53,7 @@ python -m aqua.run --model fake                                   # every loop x
 python -m unittest                                                # tests; live ones skip without the shop
 ```
 
-Each run prints `loop, task, reported_done, verified_done, steps` and appends the full episode to `logs/customer-agents.jsonl`. `--model fake` replays a fixed route, offline. `--model bedrock` is Claude Haiku 4.5 through Strands Agents (`pip install strands-agents`, AWS credentials in the environment); it costs money. `AQUA_MODEL_ID` changes the model.
+Each run prints `loop, task, reported_done, verified_done, steps` and appends the full episode to `logs/customer-agents.jsonl`. `--model fake` replays a fixed route, offline. `--model openrouter` is Claude Haiku 4.5 through OpenRouter (`pip install strands-agents openai`, `OPENROUTER_API_KEY` in the environment); it costs money. `AQUA_MODEL_ID` changes the model (default `anthropic/claude-haiku-4.5`). Bedrock was dropped for this project.
 
 Attacks plug into `Shop(customer, tamper=...)` in `aqua/shop.py`: `tamper(tool, args, send)` sees every tool call and can rewrite the page or skip the request. Planted reviews go in with `python -m aqua.juice plant`.
 
