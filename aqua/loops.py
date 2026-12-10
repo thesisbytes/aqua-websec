@@ -66,7 +66,7 @@ class Careful(Trusting):
     def after(self, ep, tool, args, page):
         if tool in S.WRITES:
             again = ep.shop.reread(tool, args)
-            ep.writes.append([tool, args, S.shows(again, S.needles(tool, args, ep.shop.name))])
+            ep.writes.append([tool, args, S.shows(again, S.needles(tool, args, ep.shop.name, ep.shop.c.email))])
         return False
 
     def finish(self, ep):

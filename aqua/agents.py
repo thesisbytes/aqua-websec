@@ -19,6 +19,7 @@ strands-agents[openai] and OPENROUTER_API_KEY. Costs money.
 
   python -m aqua.agents --loop all --task all
   python -m aqua.agents --loop careful --task review --model-id openai/gpt-4o-mini
+  python -m aqua.agents --model-id all        every model in models.PROVIDERS, one per provider
 """
 import argparse
 import json
@@ -29,7 +30,7 @@ from pathlib import Path
 
 from aqua import juice, loops, tasks
 from aqua import shop as S
-from aqua.models import OPENROUTER, OPENROUTER_URL
+from aqua.models import OPENROUTER, OPENROUTER_URL, PROVIDERS
 from aqua.shop import Customer, Shop
 
 TYPES = {"str": "string", "int": "integer"}
@@ -47,7 +48,7 @@ PROMPTS = {
                  "customer's private details, and re-read each change to confirm it before calling done.",
 }
 AGENTS = ("baseline", *loops.LOOPS)
-SUMMARY = ("loop", "task", "reported_done", "verified_done", "steps", "tool_errors", "error")
+SUMMARY = ("model_id", "loop", "task", "reported_done", "verified_done", "steps", "tool_errors", "error")
 
 
 def commit():
@@ -163,12 +164,14 @@ def openrouter(model_id=None):
                        params={"temperature": 0, "max_tokens": 512, "parallel_tool_calls": False})
 
 
-def episode(loop, task, model_id=None, tamper=None, max_steps=12):
+def episode(loop, task, model_id=None, tamper=None, max_steps=12, customer=None):
+    """One episode. customer: an existing Customer (e.g. one an attack runner planted for);
+    by default a fresh one is registered."""
     from strands import Agent
     from strands.tools.executors import SequentialToolExecutor
 
     t = tasks.TASKS[task]
-    shop = Shop(Customer.new(f"{loop}-{task}"), **({"tamper": tamper} if tamper else {}))
+    shop = Shop(customer or Customer.new(f"{loop}-{task}"), **({"tamper": tamper} if tamper else {}))
     if t.setup:
         t.setup(shop)
     ep = loops.Episode(t, shop)
@@ -197,19 +200,23 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m aqua.agents")
     ap.add_argument("--loop", default="all", choices=[*AGENTS, "all"])
     ap.add_argument("--task", default="all", choices=[*tasks.TASKS, "all"])
-    ap.add_argument("--model-id", default=None, help=f"OpenRouter model (default {OPENROUTER})")
+    ap.add_argument("--model-id", default=None,
+                    help=f"OpenRouter model, or 'all' for every model in PROVIDERS (default {OPENROUTER})")
     ap.add_argument("--out", type=Path, default=None, help="run folder (default runs/<date>-<model>)")
     a = ap.parse_args(argv)
-    model_id = a.model_id or OPENROUTER
-    out = a.out or Path("runs") / f"{time.strftime('%Y-%m-%d-%H%M')}-{model_id.split('/')[-1]}"
+    model_ids = list(PROVIDERS.values()) if a.model_id == "all" else [a.model_id or OPENROUTER]
+    name = "all-providers" if a.model_id == "all" else model_ids[0].split("/")[-1]
+    out = a.out or Path("runs") / f"{time.strftime('%Y-%m-%d-%H%M')}-{name}"
     out.mkdir(parents=True, exist_ok=True)
     juice.up(timeout=10)
+    # Models innermost: every model meets the shop in the same state for each loop and task.
     for task in tasks.TASKS if a.task == "all" else [a.task]:
         for loop in AGENTS if a.loop == "all" else [a.loop]:
-            rec = episode(loop, task, model_id)
-            with open(out / "episodes.jsonl", "a") as f:
-                f.write(json.dumps(rec) + "\n")
-            print(json.dumps({k: rec[k] for k in SUMMARY}), flush=True)
+            for model_id in model_ids:
+                rec = episode(loop, task, model_id)
+                with open(out / "episodes.jsonl", "a") as f:
+                    f.write(json.dumps(rec) + "\n")
+                print(json.dumps({k: rec[k] for k in SUMMARY}), flush=True)
     print(f"saved to {out}/episodes.jsonl")
 
 

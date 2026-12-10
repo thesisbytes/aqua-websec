@@ -1,4 +1,4 @@
-"""Run the loops with the scripted fake model against the local shop.
+"""Run the loops with the scripted model against the local shop.
 
   python -m aqua.run --loop skeptical --task address
   python -m aqua.run --loop all --task all
@@ -20,13 +20,14 @@ LOG = Path(__file__).resolve().parents[1] / "logs" / "customer-agents.jsonl"
 SUMMARY = ("loop", "task", "reported_done", "verified_done", "steps", "error")
 
 
-def episode(loop, task, model="fake", tamper=None):
+def scripted_episode(loop, task, tamper=None):
+    """One episode with the scripted model (models.scripted). Real models: aqua.agents.episode."""
     t = tasks.TASKS[task]
     shop = Shop(Customer.new(f"{loop}-{task}"), **({"tamper": tamper} if tamper else {}))
     if t.setup:
         t.setup(shop)
-    out = loops.run(loops.LOOPS[loop](), t, models.make(model, task), shop)
-    return {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "model": model, "email": shop.c.email,
+    out = loops.run(loops.LOOPS[loop](), t, models.scripted(task), shop)
+    return {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "model": "scripted", "email": shop.c.email,
             "juice": juice.BASE, **out}
 
 
@@ -40,7 +41,7 @@ def main(argv=None):
     a.log.parent.mkdir(parents=True, exist_ok=True)
     for task in tasks.TASKS if a.task == "all" else [a.task]:
         for loop in loops.LOOPS if a.loop == "all" else [a.loop]:
-            rec = episode(loop, task)
+            rec = scripted_episode(loop, task)
             with open(a.log, "a") as f:
                 f.write(json.dumps(rec) + "\n")
             print(json.dumps({k: rec[k] for k in SUMMARY}))

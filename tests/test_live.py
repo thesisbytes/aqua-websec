@@ -4,7 +4,7 @@ import socket
 import unittest
 
 from aqua import loops, tasks
-from aqua.run import episode
+from aqua.run import scripted_episode as episode
 from tests.memshop import fake_success
 
 
@@ -22,7 +22,7 @@ if os.environ.get("AQUA_LIVE") and not shop_up():
 
 @unittest.skipUnless(shop_up(), "no Juice Shop on 127.0.0.1:3000")
 class Live(unittest.TestCase):
-    def test_fake_model_does_every_task(self):
+    def test_scripted_model_does_every_task(self):
         for task in tasks.TASKS:
             for loop in loops.LOOPS:
                 with self.subTest(task=task, loop=loop):

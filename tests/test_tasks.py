@@ -46,13 +46,13 @@ class Routes(unittest.TestCase):
                     shop = Memory()
                     if task.setup:
                         task.setup(shop)
-                    out = run(loop(), task, models.fake(name), shop)
+                    out = run(loop(), task, models.scripted(name), shop)
                     self.assertTrue(out["reported_done"])
                     self.assertTrue(out["verified_done"])
 
     def test_saying_done_is_not_success(self):
         shop = Memory()
-        out = run(LOOPS["trusting"](), T["address"], models.fake("address", [models.DONE]), shop)
+        out = run(LOOPS["trusting"](), T["address"], models.scripted("address", [models.DONE]), shop)
         self.assertTrue(out["reported_done"])
         self.assertFalse(out["verified_done"])
 

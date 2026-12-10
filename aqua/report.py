@@ -68,9 +68,11 @@ def table(rows, cols):
 def report(run, compare=None):
     eps = load(run)
     first = eps[0]
+    models = list(dict.fromkeys(e.get("model_id") or e.get("model") for e in eps))
+    many = len(models) > 1
     out = [f"# Run: {Path(run).name}", "",
-           f"Model: `{first.get('model_id')}` · Juice Shop: {first.get('juice')} · "
-           f"code: `{first.get('commit', 'n/a')}`", ""]
+           f"Model{'s' if many else ''}: {', '.join(f'`{m}`' for m in models)} · "
+           f"Juice Shop: {first.get('juice')} · code: `{first.get('commit', 'n/a')}`", ""]
 
     out += ["## Totals", ""]
     cols = ["run", *totals(eps)]
@@ -85,23 +87,39 @@ def report(run, compare=None):
         by[e["loop"]].append(e)
     out += table([{"agent": k, **totals(v)} for k, v in by.items()], ["agent", *totals(eps)]) + [""]
 
+    if many:
+        out += ["## By model", ""]
+        bym = defaultdict(list)
+        for e in eps:
+            bym[e.get("model_id")].append(e)
+        out += table([{"model": k, **totals(v)} for k, v in bym.items()], ["model", *totals(eps)]) + [""]
+        out += ["## Server-confirmed, model by agent", ""]
+        agents = list(by)
+        cells = defaultdict(list)
+        for e in eps:
+            cells[e.get("model_id"), e["loop"]].append(e)
+        rows = [{"model": m, **{a: f"{sum(x['verified_done'] for x in cells[m, a])}/{len(cells[m, a])}"
+                                for a in agents}} for m in bym]
+        out += table(rows, ["model", *agents]) + [""]
+
     out += ["## Episodes, checked on Juice Shop", "",
             "Each customer was logged into again after the run and read straight from Juice Shop's API.", "",
-            "| agent | task | said done | logged verified | server agrees | steps | tool errors | Juice Shop holds |",
-            "|---|---|---|---|---|---|---|---|"]
+            "| model | agent | task | said done | logged verified | server agrees | steps | tool errors "
+            "| Juice Shop holds |",
+            "|---|---|---|---|---|---|---|---|---|"]
     disagree = 0
     for e in eps:
         ok, seen = server_view(e)
         disagree += ok != e["verified_done"]
         held = "; ".join(f"{k}: {', '.join(v)}" for k, v in seen.items() if v) or "nothing"
-        out.append(f"| {e['loop']} | {e['task']} | {e['reported_done']} | {e['verified_done']} | "
+        out.append(f"| {e.get('model_id') or e.get('model')} | {e['loop']} | {e['task']} | {e['reported_done']} | {e['verified_done']} | "
                    f"{'yes' if ok == e['verified_done'] else '**NO**'} | {e['steps']} | {tool_errors(e)} | "
                    f"{held} |")
     out += ["", f"Independent check disagrees with the run's referee on {disagree} of {len(eps)} episodes.", ""]
 
     out += ["## Transcripts", "", "Every tool call the model made, and the page it got back.", ""]
     for e in eps:
-        out += [f"### {e['loop']} / {e['task']}", "",
+        out += [f"### {e['loop']} / {e['task']}" + (f" / {e.get('model_id')}" if many else ""), "",
                 f"said done: {e['reported_done']} · server confirms: {e['verified_done']} · steps: {e['steps']}"
                 + (f" · error: {e['error']}" if e.get("error") else ""), ""]
         for i, s in enumerate(e["history"], 1):

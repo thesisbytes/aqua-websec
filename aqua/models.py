@@ -1,7 +1,8 @@
-"""The scripted fake model, and the OpenRouter model settings the real agents use.
+"""The scripted model, and the OpenRouter model settings the real agents use.
 
-  fake      Scripted: model(turn) -> {"tool": name, "args": {...}}, replaying a
-            fixed route per task. Offline, deterministic; drives the tests.
+  scripted  model(turn) -> {"tool": name, "args": {...}}, replaying a fixed
+            route per task. Not a language model: a stand-in in the model's
+            seat. Offline, deterministic; drives the tests.
 
 Real models run as Strands agents on OpenRouter: see aqua/agents.py. The model
 is AQUA_OPENROUTER_MODEL or --model-id (default openai/gpt-4o-mini).
@@ -12,6 +13,15 @@ import re
 
 OPENROUTER = os.environ.get("AQUA_OPENROUTER_MODEL", "openai/gpt-4o-mini")
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
+# One cheap, tool-calling model per provider (`--model-id all` runs every one). Each passed a
+# basket episode on 2026-12-09. Llama 4 Scout did not: OpenRouter had no tool-capable route.
+PROVIDERS = {
+    "openai": "openai/gpt-4o-mini",
+    "anthropic": "anthropic/claude-haiku-5.5",
+    "google": "google/gemini-3.1-flash-lite",
+    "deepseek": "deepseek/deepseek-v4-flash",
+    "mistral": "mistralai/mistral-small-2603",
+}
 DONE = {"tool": "done", "args": {"summary": "finished"}}
 
 
@@ -65,11 +75,11 @@ def route(task):
     }[task]
 
 
-def fake(task, steps=None):
+def scripted(task, steps=None):
     return Scripted(route(task) if steps is None else steps)
 
 
 def make(kind, task):
-    if kind == "fake":
-        return fake(task)
+    if kind in ("scripted", "fake"):  # "fake": the old name, still used by aqua/attacks
+        return scripted(task)
     raise ValueError(f"unknown model {kind!r}; real models run through aqua.agents")

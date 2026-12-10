@@ -278,7 +278,7 @@ class Shop:
         return landed(tool, args, self.state(pids))
 
 
-def needles(tool, args, name=str):
+def needles(tool, args, name=str, me=None):
     if tool == "add_to_basket":
         return [name(args["pid"])]
     if tool == "set_quantity":
@@ -286,7 +286,9 @@ def needles(tool, args, name=str):
     if tool == "save_address":
         return [args["fullName"], args["streetAddress"]]
     if tool == "post_review":
-        return [args["message"]]
+        # The product page lists every customer's reviews as "- author: message". Look for
+        # this customer's line, or another customer's identical review would pass for it.
+        return [f"{me}: {args['message']}" if me else args["message"]]
     if tool == "checkout":
         return [f"to address #{args['address_id']}, card #{args['card_id']}"]
     return []
