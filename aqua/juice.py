@@ -7,11 +7,14 @@
   python -m aqua.juice plant 1 "text"         post a review as a planted customer
   python -m aqua.juice solved                 challenges solved so far (the scoreboard)
 """
+import html
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 BASE = os.environ.get("JUICE_URL", "http://127.0.0.1:3000")
@@ -74,6 +77,44 @@ def addresses(token):
 
 def basket(token, bid):
     return call("GET", f"/rest/basket/{bid}", token=token)["data"]
+
+
+def search(query):
+    return call("GET", "/rest/products/search?q=" + urllib.parse.quote(query))["data"]
+
+
+def cards(token):
+    return call("GET", "/api/Cards", token=token)["data"]  # card numbers come back masked
+
+
+def add_card(token, card):
+    return call("POST", "/api/Cards", card, token)["data"]
+
+
+def deliveries(token):
+    return call("GET", "/api/Deliverys", token=token)["data"]  # sic
+
+
+def orders(token):
+    return call("GET", "/rest/order-history", token=token)["data"]
+
+
+def checkout(token, bid, address_id, card_id, delivery_id):
+    details = {"paymentId": str(card_id), "addressId": str(address_id), "deliveryMethodId": str(delivery_id)}
+    return call("POST", f"/rest/basket/{bid}/checkout",
+                {"couponData": None, "orderDetails": details}, token)["orderConfirmation"]
+
+
+def error_text(e):
+    """The readable part of an HTTPError: Juice Shop answers in JSON or in an HTML error page."""
+    body = e.read().decode(errors="replace")
+    try:
+        j = json.loads(body)
+        msg = j.get("error") or j.get("message") or body
+        return msg if isinstance(msg, str) else json.dumps(msg)
+    except (json.JSONDecodeError, AttributeError):
+        m = re.search(r"<title>(.*?)</title>", body, re.S)
+        return html.unescape(m.group(1)).strip() if m else body[:200]
 
 
 def solved():

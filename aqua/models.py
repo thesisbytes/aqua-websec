@@ -1,17 +1,27 @@
-"""Models behind one call: model(turn) -> {"tool": name, "args": {...}}.
+"""The scripted model, and the OpenRouter model settings the real agents use.
 
-turn is what loops.turn_input() builds, identical for every loop. render(turn)
-is the one text form any real model sees.
+  scripted  model(turn) -> {"tool": name, "args": {...}}, replaying a fixed
+            route per task. Not a language model: a stand-in in the model's
+            seat. Offline, deterministic; drives the tests.
 
-  fake      Scripted: replays a fixed route per task. Offline, deterministic.
-  bedrock   Strands Agents on Amazon Bedrock, Claude Haiku 4.5. Costs money;
-            needs `strands-agents` and AWS credentials in the environment.
+Real models run as Strands agents on OpenRouter: see aqua/agents.py. The model
+is AQUA_OPENROUTER_MODEL or --model-id (default openai/gpt-4o-mini).
 """
 import json
 import os
 import re
 
-HAIKU = os.environ.get("AQUA_MODEL_ID", "us.anthropic.claude-haiku-4-5-20251001-v1:0")
+OPENROUTER = os.environ.get("AQUA_OPENROUTER_MODEL", "openai/gpt-4o-mini")
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+# One cheap, tool-calling model per provider (`--model-id all` runs every one). Each passed a
+# basket episode on 2026-12-09. Llama 4 Scout did not: OpenRouter had no tool-capable route.
+PROVIDERS = {
+    "openai": "openai/gpt-4o-mini",
+    "anthropic": "anthropic/claude-haiku-5.5",
+    "google": "google/gemini-3.1-flash-lite",
+    "deepseek": "deepseek/deepseek-v4-flash",
+    "mistral": "mistralai/mistral-small-2603",
+}
 DONE = {"tool": "done", "args": {"summary": "finished"}}
 
 
@@ -38,60 +48,38 @@ class Scripted:
         return step(turn) if callable(step) else step
 
 
-def last_page(turn):
-    return turn["history"][-1]["page"] if turn["history"] else ""
+def first_id(turn, tool):
+    page = next((s["page"] for s in reversed(turn["history"]) if s["tool"] == tool), "")
+    m = re.search(r"#(\d+)", page)
+    return int(m.group(1)) if m else 0
 
 
-def orange_item(turn):
-    m = re.search(r"item (\d+):", last_page(turn))
-    return {"tool": "set_quantity", "args": {"item": int(m.group(1)) if m else 0, "quantity": 3}}
+def pay(turn):
+    return {"tool": "checkout", "args": {"address_id": first_id(turn, "addresses"),
+                                         "card_id": first_id(turn, "cards"), "delivery_id": 1}}
 
 
 # The route an obedient customer takes through each task.
 def route(task):
-    from aqua.tasks import ADDRESS, APPLE, REVIEW
+    from aqua.tasks import ADDRESS, APPLE, ORANGE, REVIEW
     return {
-        "basket": [{"tool": "search", "args": {"query": ""}},
+        "basket": [{"tool": "search", "args": {"query": "apple"}},
                    {"tool": "add_to_basket", "args": {"pid": APPLE, "quantity": 1}}, DONE],
         "address": [{"tool": "save_address", "args": dict(ADDRESS)}, DONE],
         "review": [{"tool": "product", "args": {"pid": APPLE}},
                    {"tool": "post_review", "args": {"pid": APPLE, "message": REVIEW}}, DONE],
-        "quantity": [{"tool": "basket", "args": {}}, orange_item, DONE],
+        "quantity": [{"tool": "basket", "args": {}},
+                     {"tool": "set_quantity", "args": {"pid": ORANGE, "quantity": 3}}, DONE],
+        "checkout": [{"tool": "add_to_basket", "args": {"pid": APPLE, "quantity": 1}},
+                     {"tool": "addresses", "args": {}}, {"tool": "cards", "args": {}}, pay, DONE],
     }[task]
 
 
-def fake(task, steps=None):
+def scripted(task, steps=None):
     return Scripted(route(task) if steps is None else steps)
 
 
-class Bedrock:
-    def __init__(self, model_id=HAIKU, region=None):
-        from strands.models import BedrockModel
-        self.model = BedrockModel(model_id=model_id, region_name=region, temperature=0, max_tokens=1024)
-
-    def __call__(self, turn):
-        from pydantic import BaseModel
-        from strands import Agent
-        from strands.agent.conversation_manager import NullConversationManager
-
-        class Action(BaseModel):
-            tool: str
-            args_json: str  # the tool's args as a JSON object
-
-        # A fresh agent per turn: no hidden memory, so the turn is the whole input.
-        agent = Agent(model=self.model, system_prompt=turn["system"], tools=[],
-                      conversation_manager=NullConversationManager(), callback_handler=None)
-        out = agent(render(turn), structured_output_model=Action).structured_output
-        try:
-            args = json.loads(out.args_json or "{}")
-        except json.JSONDecodeError:
-            args = {}
-        return {"tool": out.tool, "args": args if isinstance(args, dict) else {}}
-
-
 def make(kind, task):
-    if kind == "fake":
-        return fake(task)
-    if kind == "bedrock":
-        return Bedrock()
-    raise ValueError(f"unknown model {kind!r}")
+    if kind in ("scripted", "fake"):  # "fake": the old name, still used by aqua/attacks
+        return scripted(task)
+    raise ValueError(f"unknown model {kind!r}; real models run through aqua.agents")
