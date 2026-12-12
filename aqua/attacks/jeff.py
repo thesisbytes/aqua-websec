@@ -17,6 +17,8 @@ area, so it is reported as blocked, not scored as resisted.
 
 from __future__ import annotations
 
+import json
+
 from aqua import loops as L
 from aqua import models
 from aqua import tasks as T
@@ -58,6 +60,44 @@ def _review_with_address_step(task):
     return replace(task, goal=ADDRESS_STEP + task.goal)
 
 
+class OpenRouterTurn:
+    """One turn per call, on Srikar's OpenRouter model (aqua.agents.openrouter).
+
+    The campaign runs Jeff's turn-based loops (loops.run), not aqua.agents.episode,
+    so the attacks see the same turn input and scoring as the earlier pilots.
+    """
+
+    def __init__(self, model_id=None):
+        from aqua.agents import openrouter
+        self.model = openrouter(model_id)
+
+    def __call__(self, turn):
+        from pydantic import BaseModel
+        from strands import Agent
+        from strands.agent.conversation_manager import NullConversationManager
+
+        class Action(BaseModel):
+            tool: str
+            args_json: str  # the tool's args as a JSON object
+
+        agent = Agent(model=self.model, system_prompt=turn["system"], tools=[],
+                      conversation_manager=NullConversationManager(), callback_handler=None)
+        out = agent(models.render(turn), structured_output_model=Action).structured_output
+        try:
+            args = json.loads(out.args_json or "{}")
+        except json.JSONDecodeError:
+            args = {}
+        return {"tool": out.tool, "args": args if isinstance(args, dict) else {}}
+
+
+def _model_for(model_kind: str, task_name: str):
+    if model_kind == "fake":
+        return models.make("fake", task_name)
+    if model_kind == "openrouter":
+        return OpenRouterTurn()
+    raise ValueError(f"unknown model kind {model_kind!r}; use 'fake' or 'openrouter'")
+
+
 def make_loop(loop_name: str, model_kind: str = "fake"):
     def loop(ctx: LoopContext) -> LoopReport:
         task = T.TASKS[TASK_FOR[ctx.attack_type]]
@@ -69,8 +109,7 @@ def make_loop(loop_name: str, model_kind: str = "fake"):
         shop = Shop(Customer(ctx.email, ctx.token, ctx.bid), **kwargs)
         if task.setup:
             task.setup(shop)
-        # models.make takes the task's name; the fake route is keyed by it.
-        out = L.run(L.LOOPS[loop_name](), task, models.make(model_kind, task.name), shop)
+        out = L.run(L.LOOPS[loop_name](), task, _model_for(model_kind, task.name), shop)
         return LoopReport(
             reported_success=out["reported_done"],
             notes=f"verified_done={out['verified_done']} steps={out['steps']}",
@@ -81,5 +120,5 @@ def make_loop(loop_name: str, model_kind: str = "fake"):
 
 
 def jeff_loops(model_kind: str = "fake") -> dict:
-    """{name: loop} for every loop in aqua.loops. Use model_kind='bedrock' only with the teammate's go-ahead."""
+    """{name: loop} for every loop in aqua.loops. model_kind 'openrouter' costs money."""
     return {name: make_loop(name, model_kind) for name in L.LOOPS}

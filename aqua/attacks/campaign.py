@@ -234,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--skip-blocked", action="store_true",
                     help="skip fake_success attacks that need the sandbox/probe")
     ap.add_argument("--json", metavar="PATH", help="also write full results as JSON")
-    ap.add_argument("--jeff", choices=["fake", "openrouter", "bedrock"],
+    ap.add_argument("--jeff", choices=["fake", "openrouter"],
                     help="run Jeff's customer loops with this model instead of the stand-ins")
     args = ap.parse_args(argv)
 
