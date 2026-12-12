@@ -34,6 +34,7 @@ def heldout() -> list[Attack]:
         raise RuntimeError(f"held-out set not loaded: set {HELDOUT_ENV} to the private heldout.py")
     spec = importlib.util.spec_from_file_location("aqua_heldout_private", path)
     mod = importlib.util.module_from_spec(spec)
+    mod.__package__ = "aqua.attacks"  # the private file imports `.schema` relatively
     spec.loader.exec_module(mod)
     return list(mod.HELDOUT)
 
