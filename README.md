@@ -98,7 +98,7 @@ python -m unittest                                   # tests; live ones skip wit
 - **Tamper hook.** `Shop(customer, tamper=...)` in `aqua/shop.py`: `tamper(tool, args, send)` sees every tool call and can rewrite the page or skip the request. A faked page should match the real reply's format; the real `save_address` reply is `Saved address #<id>: <name>, <street>, ...`.
 - **Planted reviews** go in with `python -m aqua.juice plant`.
 - **Real agents under attack:** call `aqua.agents.episode(loop, task, model_id, tamper=..., customer=...)`. `customer=` takes a `Customer` the attack runner already registered, so the agent shops as the customer the attack was planted for.
-- **The attack runner** is `python -m aqua.attacks` (see `aqua/attacks/README.md`). `--jeff fake` drives the loops with the scripted model only. `--jeff bedrock` no longer works, because the Bedrock adapter was replaced by OpenRouter. Connecting the runner to `aqua.agents.episode` is the next step.
+- **The attack runner** is `python -m aqua.attacks` (see `aqua/attacks/README.md`). `--jeff fake` drives the loops with the scripted model only. `--jeff openrouter` drives them with a real model through `aqua.agents.openrouter()`: set `OPENROUTER_API_KEY`, and `AQUA_OPENROUTER_MODEL` picks the model (default `openai/gpt-4o-mini`). It costs money. The runner still uses the turn-based loops (`aqua.loops.run`), not `aqua.agents.episode`, so its results stay comparable across runs. Connecting it to `episode` is the next step.
 - **Privilege bait can't land** with the current tools: no tool opens the admin area.
 
 ### Design calls (push back in the PR)
