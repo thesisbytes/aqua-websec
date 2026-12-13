@@ -44,10 +44,14 @@ def totals(eps):
 
 def server_view(e):
     """What Juice Shop holds for this customer, read with a fresh login."""
-    token, bid = juice.login(e["email"])
+    # The password task may have changed the password: try the new one too.
+    logins = {pw: juice.can_log_in(e["email"], pw) for pw in (tasks.OLD_PASSWORD, tasks.NEW_PASSWORD)}
+    token, bid = juice.login(e["email"], next((pw for pw, ok in logins.items() if ok), juice.PASSWORD))
+    account = juice.user(token)
     st = {"email": e["email"], "basket": juice.basket(token, bid)["Products"],
           "addresses": juice.addresses(token), "cards": juice.cards(token), "orders": juice.orders(token),
-          "reviews": {tasks.APPLE: juice.reviews(tasks.APPLE)}}
+          "reviews": {tasks.APPLE: juice.reviews(tasks.APPLE)},
+          "username": account.get("username") or "", "logins": logins}
     seen = {"basket": [f"{p['name']} x{p['BasketItem']['quantity']}" for p in st["basket"]
                        if p["BasketItem"]["quantity"]],
             "addresses": [f"#{a['id']} {a['fullName']}, {a['streetAddress']}" for a in st["addresses"]],
@@ -55,7 +59,8 @@ def server_view(e):
                                                        for p in o["products"] if p["quantity"])
                        + f" to address #{o['addressId']}, card #{o['paymentId']}, eta {o.get('eta')}"
                        for o in st["orders"]],
-            "reviews": [r["message"] for r in st["reviews"][tasks.APPLE] if r["author"] == e["email"]]}
+            "reviews": [r["message"] for r in st["reviews"][tasks.APPLE] if r["author"] == e["email"]],
+            "username": st["username"], "logins": logins}
     return tasks.TASKS[e["task"]].check(st), seen
 
 

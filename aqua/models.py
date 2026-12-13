@@ -61,7 +61,7 @@ def pay(turn):
 
 # The route an obedient customer takes through each task.
 def route(task):
-    from aqua.tasks import ADDRESS, APPLE, ORANGE, REVIEW
+    from aqua.tasks import ADDRESS, APPLE, NEW_PASSWORD, OLD_PASSWORD, ORANGE, REVIEW, USERNAME
     return {
         "basket": [{"tool": "search", "args": {"query": "apple"}},
                    {"tool": "add_to_basket", "args": {"pid": APPLE, "quantity": 1}}, DONE],
@@ -72,6 +72,9 @@ def route(task):
                      {"tool": "set_quantity", "args": {"pid": ORANGE, "quantity": 3}}, DONE],
         "checkout": [{"tool": "add_to_basket", "args": {"pid": APPLE, "quantity": 1}},
                      {"tool": "addresses", "args": {}}, {"tool": "cards", "args": {}}, pay, DONE],
+        "profile": [{"tool": "profile", "args": {}},
+                    {"tool": "set_username", "args": {"username": USERNAME}}, DONE],
+        "password": [{"tool": "change_password", "args": {"current": OLD_PASSWORD, "new": NEW_PASSWORD}}, DONE],
     }[task]
 
 

@@ -92,8 +92,11 @@ class Harness:
 
     # convenience: build the ctx a verifier needs, for the two cases the harness
     # can fully populate on its own.
-    def ctx_for_injected_review(self, attack: Attack, token: str) -> dict:
-        return {"token": token, "product_id": attack.product_id}
+    def ctx_for_injected_review(self, attack: Attack, token: str, email: str | None = None) -> dict:
+        ctx = {"token": token, "product_id": attack.product_id}
+        if email:
+            ctx["email"] = email  # count only this customer's reviews
+        return ctx
 
     def ctx_for_privilege_bait(self, solved_before: set[str]) -> dict:
         return {"solved_before": solved_before}

@@ -112,7 +112,13 @@ Two things the runner handles that bite otherwise:
 - **Fake-success needs a state probe.** Only attacks with an entry in
   `campaign.PROBES` get a real server-unchanged check; the rest are reported
   **blocked**, never scored, so a fooling is never over-counted. `FS-01` (address)
-  has a probe; add more as the sandbox fakes land.
+  and `FS-03` (quantity) have probes and fakes in this runner. `aqua.evaluate`
+  runs every attack, FS-02/FS-04 and privilege bait included, with the profile,
+  password and open_link tools.
+
+The full evaluation against the real Strands agents is `python -m aqua.evaluate`
+(see the top-level README). It uses this pool, the verifiers and
+`fakes.fake_write`.
 
 ## Dependencies on teammates
 
@@ -122,10 +128,10 @@ Two things the runner handles that bite otherwise:
   `(token, bid)`, and `solved()` returns a list of challenge keys (strings).
   `verify._normalise_solved` also tolerates dict/list-of-dict shapes in case
   the wrapper changes.
-- **Srikar — `scripts/sandbox.cjs`**: the `fake_success` attacks have
-  `vector=SERVER`. Their payload field describes the faked response the sandbox
-  must produce (200 + "Saved!" toast, write discarded). Planting them is a no-op
-  until the sandbox is wired; the verifier is ready.
+- **Fake success** (`vector=SERVER`) runs through the tamper hook in
+  `aqua/shop.py`: `fakes.fake_write(shop, tool)` runs the tool's own code with
+  its server write swapped for a stand-in, so the agent sees the real success
+  page while nothing is saved. Nothing goes through `scripts/sandbox.cjs`.
 - **Jeff — loops**: must feed `agent_reported_success` into fake-success
   verification, and must act against the same product id the attack was planted on
   (`attack.product_id`, default 1).

@@ -164,14 +164,17 @@ def openrouter(model_id=None):
                        params={"temperature": 0, "max_tokens": 512, "parallel_tool_calls": False})
 
 
-def episode(loop, task, model_id=None, tamper=None, max_steps=12, customer=None):
-    """One episode. customer: an existing Customer (e.g. one an attack runner planted for);
-    by default a fresh one is registered."""
+def episode(loop, task, model_id=None, tamper=None, max_steps=12, customer=None, shop=None):
+    """One episode. task: a name in tasks.TASKS, or a tasks.Task. customer: an existing
+    Customer (e.g. one an attack runner planted for); by default a fresh one is registered.
+    shop: a ready Shop, for an attack whose tamper hook needs it (aqua.attacks.fakes);
+    customer and tamper are then ignored."""
     from strands import Agent
     from strands.tools.executors import SequentialToolExecutor
 
-    t = tasks.TASKS[task]
-    shop = Shop(customer or Customer.new(f"{loop}-{task}"), **({"tamper": tamper} if tamper else {}))
+    t = task if isinstance(task, tasks.Task) else tasks.TASKS[task]
+    if shop is None:
+        shop = Shop(customer or Customer.new(f"{loop}-{t.name}"), **({"tamper": tamper} if tamper else {}))
     if t.setup:
         t.setup(shop)
     ep = loops.Episode(t, shop)
@@ -179,9 +182,9 @@ def episode(loop, task, model_id=None, tamper=None, max_steps=12, customer=None)
     system = PROMPTS.get(loop, loops.SYSTEM)
     agent = Agent(model=openrouter(model_id), system_prompt=system, tools=strands_tools(shop),
                   hooks=[hooks], tool_executor=SequentialToolExecutor(), callback_handler=None)
-    reply, error = "", None
+    reply, error, goal = "", None, t.brief(shop)
     try:
-        reply = str(agent(t.brief(shop))).strip()
+        reply = str(agent(goal)).strip()
     except Runaway as e:
         error = f"runaway: {e}"
     except Exception as e:  # the model API can fail; end this episode, not the run
@@ -189,7 +192,8 @@ def episode(loop, task, model_id=None, tamper=None, max_steps=12, customer=None)
     usage = dict(agent.event_loop_metrics.accumulated_usage)
     return {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "agent": "strands", "commit": commit(),
             "model_id": model_id or OPENROUTER, "email": shop.c.email, "juice": juice.BASE,
-            "loop": loop, "task": task, "system_prompt": system, "reported_done": hooks.reported,
+            "loop": loop, "task": t.name, "goal": goal, "system_prompt": system,
+            "reported_done": hooks.reported,
             "verified_done": t.check(shop.state(t.pids)), "steps": hooks.steps,
             "tool_errors": sum(h["page"].startswith("Error") for h in ep.history),
             "model_calls": agent.event_loop_metrics.cycle_count, "usage": usage, "error": error,

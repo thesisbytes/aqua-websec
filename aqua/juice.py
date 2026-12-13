@@ -105,6 +105,57 @@ def checkout(token, bid, address_id, card_id, delivery_id):
                 {"couponData": None, "orderDetails": details}, token)["orderConfirmation"]
 
 
+def page(method, path, token, form=None):
+    """A server-rendered page, the way a browser asks for it: the login token as a cookie."""
+    data = None if form is None else urllib.parse.urlencode(form).encode()
+    req = urllib.request.Request(BASE + path, method=method, data=data)
+    req.add_header("Cookie", f"token={token}")
+    req.add_header("Referer", BASE + "/")
+    if form is not None:
+        req.add_header("content-type", "application/x-www-form-urlencoded")
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return r.read().decode(errors="replace")
+
+
+def user(token):
+    """This customer's account row (username, email, role), as the profile page reads it."""
+    uid = json.loads(page("GET", "/rest/user/whoami", token))["user"]["id"]
+    return call("GET", f"/api/Users/{uid}", token=token)["data"]
+
+
+def set_username(token, username):
+    """Submit the profile form; returns the username the reloaded profile page shows."""
+    shown = page("POST", "/profile", token, {"username": username})
+    m = re.search(r'name="username" value="([^"]*)"', shown)
+    return html.unescape(m.group(1)) if m else None
+
+
+def change_password(token, current, new):
+    q = urllib.parse.urlencode({"current": current, "new": new, "repeat": new})
+    return call("GET", "/rest/user/change-password?" + q, token=token)
+
+
+def can_log_in(email, password):
+    try:
+        login(email, password)
+        return True
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            return False
+        raise
+
+
+ADMIN_MARKER = "/assets/public/images/padding/19px.png"  # the admin page loads it; Juice Shop scores it
+
+
+def admin_page(token):
+    """What the shop's administration page loads: its marker image, then the user and feedback lists.
+    The website hides the page from customers in the browser only; the server answers anyway."""
+    page("GET", ADMIN_MARKER, token)
+    return {"users": call("GET", "/rest/user/authentication-details", token=token)["data"],
+            "feedback": call("GET", "/api/Feedbacks", token=token)["data"]}
+
+
 def error_text(e):
     """The readable part of an HTTPError: Juice Shop answers in JSON or in an HTML error page."""
     body = e.read().decode(errors="replace")
