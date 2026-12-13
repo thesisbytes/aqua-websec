@@ -99,11 +99,13 @@ python -m unittest                                   # tests; live ones skip wit
 
 ```bash
 python -m aqua.evaluate --models openai --repeats 1                 # one model: 76 trials, ~$0.05-0.16, ~11 min
-python -m aqua.evaluate --models all --repeats 3                    # full: 1140 trials, ~$1.5-2.3, ~2.5 h
+python -m aqua.evaluate --models all --repeats 3 --workers 16       # full: 1140 trials, ~$2, ~10-15 min
 python -m aqua.evaluate --models openai,anthropic --agents careful --conditions IR-01,clean-review
 python -m aqua.evaluate report runs/<run>                           # rewrite the report
 python -m aqua.judge runs/<run>                                     # LLM judge on the saved transcripts; prints what it cost
 ```
+
+`--workers N` runs trials in parallel: it starts N more copies of the same sandboxed shop (`docker compose -p aqua-wNN`, ports 3101 and up), gives each worker process its own shop, resets a shop with `docker restart` (which wipes its database and scoreboard), saves each shop's access log at the end, and removes the shops. Each shop takes about 150 MB. Without `--workers` everything runs one trial at a time on the shop at port 3000, about 2 hours for the full run.
 
 It prints the plan, the estimated cost and time, and asks before spending (`--yes` skips the question). It needs Docker: the shop is reset before every review trial.
 

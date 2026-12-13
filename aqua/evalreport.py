@@ -101,7 +101,8 @@ def server_log_match(run, trials):
     missing, total, segments = Counter(), 0, 0
     by_seg = group([t for t in trials if t.get("shop_segment")], "shop_segment")
     for seg, ts in by_seg.items():
-        lines = [m.groups() for f in sorted((logs / f"shop-{seg:04d}").glob("access.log*"))
+        folder = logs / (seg if isinstance(seg, str) else f"shop-{seg:04d}")
+        lines = [m.groups() for f in sorted(folder.glob("access.log*"))
                  for m in map(LOG_LINE.search, f.read_text(errors="replace").splitlines()) if m]
         if not lines:
             continue

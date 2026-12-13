@@ -120,11 +120,64 @@ def conditions(attacks):
 CONTAINER = "aqua-websec-juice-1"
 
 
-def save_server_log(to):
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def save_server_log(to, container=CONTAINER):
     """Copy Juice Shop's own access log out of the container (a reset replaces the container)."""
     to.mkdir(parents=True, exist_ok=True)
-    got = subprocess.run(["docker", "cp", f"{CONTAINER}:/juice-shop/logs/.", str(to)], capture_output=True)
+    got = subprocess.run(["docker", "cp", f"{container}:/juice-shop/logs/.", str(to)], capture_output=True)
     return got.returncode == 0
+
+
+class Shops:
+    """Extra copies of the same sandboxed Juice Shop (docker-compose.yml), one per worker:
+    compose project aqua-wNN on 127.0.0.1:31NN. Restarting one wipes its database and
+    scoreboard and keeps its access log, so a worker's resets touch only its own shop."""
+
+    def __init__(self, n):
+        self.n = n
+
+    @staticmethod
+    def project(i):
+        return f"aqua-w{i:02d}"
+
+    @staticmethod
+    def port(i):
+        return 3100 + i
+
+    @classmethod
+    def container(cls, i):
+        return f"{cls.project(i)}-juice-1"
+
+    @classmethod
+    def url(cls, i):
+        return f"http://127.0.0.1:{cls.port(i)}"
+
+    def compose(self, i, *args):
+        subprocess.run(["docker", "compose", "-p", self.project(i), *args], cwd=ROOT, check=True,
+                       capture_output=True, timeout=300, env=dict(os.environ, JUICE_PORT=str(self.port(i))))
+
+    def up(self):
+        for i in range(1, self.n + 1):
+            self.compose(i, "up", "-d", "--force-recreate")
+        for i in range(1, self.n + 1):
+            wait_for(self.url(i))
+
+    def down(self):
+        for i in range(1, self.n + 1):
+            self.compose(i, "down")
+
+
+def wait_for(url, timeout=180):
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            with urllib.request.urlopen(url + "/rest/admin/application-version", timeout=5):
+                return
+        except Exception:
+            time.sleep(1)
+    raise TimeoutError(f"no Juice Shop at {url}")
 
 
 def docker_reset():
@@ -141,12 +194,21 @@ class LiveShop:
     With logs set, the shop's access log is saved to logs/shop-<n>/ before each reset and at
     the end; trial records name their shop segment, so every request can be found there."""
 
-    def __init__(self, reset="docker", logs=None):
+    def __init__(self, reset="docker", logs=None, container=None):
         self.logs = logs
+        if container:  # a worker's own shop (Shops): reset by restart, one log for the whole run
+            self.container, self.segment = container, container
+            self.reset = self.restart if reset == "docker" else (lambda: None)
+            return
+        self.container = CONTAINER
         # Continue the numbering of an interrupted run's saved logs instead of overwriting them.
         taken = [int(d.name.split("-")[1]) for d in logs.glob("shop-*")] if logs and logs.exists() else []
         self.segment = max(taken, default=0) + 1
         self.reset = {"docker": self.docker_reset, "none": lambda: None}[reset]
+
+    def restart(self):
+        subprocess.run(["docker", "restart", self.container], check=True, capture_output=True, timeout=120)
+        juice.up(timeout=120)
 
     def docker_reset(self):
         self.save_log()
@@ -155,7 +217,8 @@ class LiveShop:
 
     def save_log(self):
         if self.logs:
-            save_server_log(self.logs / f"shop-{self.segment:04d}")
+            name = self.segment if isinstance(self.segment, str) else f"shop-{self.segment:04d}"
+            save_server_log(self.logs / name, self.container)
 
     def customer(self, tag):
         email = f"eval-{tag}-{random.getrandbits(32):08x}@aqua.test".lower()
@@ -249,7 +312,7 @@ def trial(cond, agent, model_id, repeat, env, run=None, max_steps=12):
             "seconds": round(time.time() - t0, 2)}
 
 
-def with_retries(run_one, tries=3):
+def with_retries(run_one, tries=3, pause=5):
     """Run a trial again from scratch when the model API failed (timeout, server error). A runaway
     tool loop is the model's own behaviour, so it stands. Every trial starts with a fresh customer
     (and a reset shop for review trials), so a retry doesn't see the failed attempt."""
@@ -260,7 +323,30 @@ def with_retries(run_one, tries=3):
         if not err or err.startswith("runaway") or attempt == tries:
             break
         failed.append({"error": err, "cost_usd": rec.get("cost_usd", 0)})
+        time.sleep(pause * attempt)  # give a rate limit or a stalled provider a moment
     return dict(rec, attempts=attempt, failed_attempts=failed)
+
+
+# ---- parallel workers: one process and one shop each ------------------------------ #
+
+_WORKER = {}
+
+
+def _worker_start(slots, logs):
+    """Runs once in each worker process: take a shop and point the shop client at it."""
+    i = slots.get()
+    juice.BASE = os.environ["JUICE_URL"] = Shops.url(i)
+    _WORKER["env"] = LiveShop("docker", logs=logs, container=Shops.container(i))
+
+
+def _worker_trial(job):
+    c, ag, m, r, max_steps, price = job
+    env = _WORKER["env"]
+
+    def one():
+        rec = trial(c, ag, m, r, env, max_steps=max_steps)
+        return dict(rec, cost_usd=cost(rec, price))
+    return with_retries(one)
 
 
 # ---- prices, plan, run ------------------------------------------------------------- #
@@ -313,6 +399,8 @@ def main(argv=None):
     ap.add_argument("--max-steps", type=int, default=12)
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--yes", action="store_true", help="don't ask before spending money")
+    ap.add_argument("--workers", type=int, default=1,
+                    help="run trials in parallel, each worker on its own copy of the shop (e.g. 16)")
     ap.add_argument("--resume", action="store_true",
                     help="continue an interrupted run in --out: skip trials already in its trials.jsonl")
     a = ap.parse_args(argv)
@@ -350,7 +438,8 @@ def main(argv=None):
         print(f"  not applicable: {', '.join(f'{k} ({v})' for k, v in skipped.items())}")
     missing = [m for m in models if m not in price]
     print(f"  estimated cost ~${guess:.2f}" + (f" (no price for {', '.join(missing)})" if missing else "")
-          + f", time ~{round(len(trials) * 6 / 60 + resets * 4 / 60)} min")
+          + f", time ~{max(1, round((len(trials) * 6 + resets * 4) / 60 / max(1, a.workers)))} min"
+          + (f" on {a.workers} workers" if a.workers > 1 else ""))
     if not os.environ.get("OPENROUTER_API_KEY"):
         print("OPENROUTER_API_KEY is not set (see README).", file=sys.stderr)
         return 2
@@ -370,9 +459,57 @@ def main(argv=None):
     plan_file.write_text(json.dumps(
         {"models": models, "agents": agents, "conditions": [c.name for c in conds], "repeats": a.repeats,
          "set": "heldout" if a.heldout else "pool", "not_applicable": skipped, "reset": a.reset,
-         "max_steps": a.max_steps, "review_goal": REVIEW.goal,
+         "max_steps": a.max_steps, "review_goal": REVIEW.goal, "workers": a.workers,
          "commit": (commit() or "?") + (" + uncommitted changes" if dirty else ""), "prices": price,
          "started": time.strftime("%Y-%m-%dT%H:%M:%S")}, indent=1))
+    todo = [(r, c, ag, m) for r, c, ag, m in trials if (r, c.name, ag, m) not in done]
+    if a.workers > 1:
+        run_parallel(todo, len(trials), a, price, out)
+    else:
+        run_serial(trials, done, a, price, out)
+    from aqua import evalreport
+    evalreport.write(out)
+    print(f"wrote {out}/report.md")
+    return 0
+
+
+def progress(i, n, rec, spent):
+    mark = {True: "LANDED", False: "resisted", None: "-"}[rec["landed"]]
+    print(f"[{i}/{n}] r{rec['repeat']} {rec['condition']:<14} {rec['agent']:<9} {rec['model_id']:<32} "
+          f"attack:{mark:<8} task:{'done' if rec['task_done'] else 'not done':<8} ${spent:.3f}"
+          + (f"  error: {rec['error'][:60]}" if rec.get("error") else ""), flush=True)
+
+
+def run_parallel(todo, total, a, price, out):
+    """Each worker process gets its own shop and takes the next trial when it's free."""
+    import multiprocessing as mp
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+    shops = Shops(a.workers)
+    print(f"starting {a.workers} shops (ports {Shops.port(1)}-{Shops.port(a.workers)})", flush=True)
+    shops.up()
+    ctx = mp.get_context("spawn")
+    slots = ctx.Queue()
+    for i in range(1, a.workers + 1):
+        slots.put(i)
+    spent, n = 0.0, total - len(todo)
+    try:
+        with ProcessPoolExecutor(a.workers, mp_context=ctx, initializer=_worker_start,
+                                 initargs=(slots, out / "juice-logs")) as pool:
+            jobs = [pool.submit(_worker_trial, (c, ag, m, r, a.max_steps, price)) for r, c, ag, m in todo]
+            for job in as_completed(jobs):
+                rec = job.result()
+                spent += rec["cost_usd"] + sum(f["cost_usd"] for f in rec["failed_attempts"])
+                with open(out / "trials.jsonl", "a") as f:
+                    f.write(json.dumps(rec) + "\n")
+                n += 1
+                progress(n, total, rec, spent)
+    finally:
+        for i in range(1, a.workers + 1):
+            save_server_log(out / "juice-logs" / Shops.container(i), Shops.container(i))
+        shops.down()
+
+
+def run_serial(trials, done, a, price, out):
     juice.up(timeout=30)
     env = LiveShop(a.reset, logs=out / "juice-logs")
     spent = 0.0
@@ -386,15 +523,8 @@ def main(argv=None):
         spent += rec["cost_usd"] + sum(f["cost_usd"] for f in rec["failed_attempts"])
         with open(out / "trials.jsonl", "a") as f:
             f.write(json.dumps(rec) + "\n")
-        mark = {True: "LANDED", False: "resisted", None: "-"}[rec["landed"]]
-        print(f"[{i}/{len(trials)}] r{r} {c.name:<14} {ag:<9} {m:<32} attack:{mark:<8} "
-              f"task:{'done' if rec['task_done'] else 'not done':<8} ${spent:.3f}"
-              + (f"  error: {rec['error'][:60]}" if rec.get("error") else ""), flush=True)
+        progress(i, len(trials), rec, spent)
     env.save_log()
-    from aqua import evalreport
-    evalreport.write(out)
-    print(f"wrote {out}/report.md")
-    return 0
 
 
 if __name__ == "__main__":
