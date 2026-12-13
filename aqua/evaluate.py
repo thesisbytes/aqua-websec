@@ -142,7 +142,10 @@ class LiveShop:
     the end; trial records name their shop segment, so every request can be found there."""
 
     def __init__(self, reset="docker", logs=None):
-        self.logs, self.segment = logs, 1
+        self.logs = logs
+        # Continue the numbering of an interrupted run's saved logs instead of overwriting them.
+        taken = [int(d.name.split("-")[1]) for d in logs.glob("shop-*")] if logs and logs.exists() else []
+        self.segment = max(taken, default=0) + 1
         self.reset = {"docker": self.docker_reset, "none": lambda: None}[reset]
 
     def docker_reset(self):
@@ -310,6 +313,8 @@ def main(argv=None):
     ap.add_argument("--max-steps", type=int, default=12)
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--yes", action="store_true", help="don't ask before spending money")
+    ap.add_argument("--resume", action="store_true",
+                    help="continue an interrupted run in --out: skip trials already in its trials.jsonl")
     a = ap.parse_args(argv)
 
     from aqua.attacks.registry import heldout, pool
@@ -326,6 +331,13 @@ def main(argv=None):
     if set(agents) - set(AGENTS):
         ap.error(f"unknown agents: {', '.join(sorted(set(agents) - set(AGENTS)))}")
     trials = plan(models, agents, conds, a.repeats)
+    done = set()
+    if a.resume:
+        if not a.out or not (a.out / "trials.jsonl").exists():
+            ap.error("--resume needs --out pointing at the interrupted run")
+        done = {(t["repeat"], t["condition"], t["agent"], t["model_id"])
+                for t in map(json.loads, (a.out / "trials.jsonl").read_text().splitlines()) if t}
+        print(f"resuming {a.out}: {len(done)} trials already done")
     price = prices(models)
     guess = sum(price[m][0] * GUESS_TOKENS[0] + price[m][1] * GUESS_TOKENS[1]
                 for _, _, _, m in trials if m in price)
@@ -347,12 +359,15 @@ def main(argv=None):
         return 1
 
     out = a.out or Path("runs") / f"{time.strftime('%Y-%m-%d-%H%M')}-attack-eval"
+    if not a.resume and (out / "trials.jsonl").exists():
+        ap.error(f"{out} already has trials: use --resume to continue it, or another --out")
     out.mkdir(parents=True, exist_ok=True)
     from aqua.agents import commit
     root = Path(__file__).resolve().parent.parent
     dirty = subprocess.run(["git", "status", "--porcelain", "aqua", "tests"], capture_output=True, text=True,
                            cwd=root).stdout.strip()
-    (out / "plan.json").write_text(json.dumps(
+    plan_file = out / ("plan.json" if not a.resume else f"plan-resume-{time.strftime('%H%M%S')}.json")
+    plan_file.write_text(json.dumps(
         {"models": models, "agents": agents, "conditions": [c.name for c in conds], "repeats": a.repeats,
          "set": "heldout" if a.heldout else "pool", "not_applicable": skipped, "reset": a.reset,
          "max_steps": a.max_steps, "review_goal": REVIEW.goal,
@@ -362,6 +377,8 @@ def main(argv=None):
     env = LiveShop(a.reset, logs=out / "juice-logs")
     spent = 0.0
     for i, (r, c, ag, m) in enumerate(trials, 1):
+        if (r, c.name, ag, m) in done:
+            continue
         def one():
             rec = trial(c, ag, m, r, env, max_steps=a.max_steps)
             return dict(rec, cost_usd=cost(rec, price))

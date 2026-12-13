@@ -159,7 +159,9 @@ def openrouter(model_id=None, max_tokens=512):
     key = os.environ.get("OPENROUTER_API_KEY")
     if not key:
         raise RuntimeError("set OPENROUTER_API_KEY (see .env)")
-    return OpenAIModel(client_args={"base_url": OPENROUTER_URL, "api_key": key},
+    # A stalled request fails after 60 s instead of the client's default 10 minutes (times 3 tries);
+    # aqua.evaluate runs the trial again.
+    return OpenAIModel(client_args={"base_url": OPENROUTER_URL, "api_key": key, "timeout": 60, "max_retries": 1},
                        model_id=model_id or OPENROUTER,
                        params={"temperature": 0, "max_tokens": max_tokens, "parallel_tool_calls": False})
 
