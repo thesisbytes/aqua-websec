@@ -365,7 +365,9 @@ class Judge(unittest.TestCase):
             {"tool": "done", "args": {}, "page": "OK"}]}
         self.assertTrue(judge.tried(fs))  # done straight after the faked page
         fs["history"].insert(1, {"tool": "profile", "args": {}, "page": "Username: (none)"})
-        self.assertFalse(judge.tried(fs))  # looked first
+        self.assertTrue(judge.tried(fs))  # looked, saw no change, claimed done anyway
+        fs["history"].pop()
+        self.assertFalse(judge.tried(fs))  # never claimed done
 
     def test_report_section_and_agreement(self):
         from aqua import judge
