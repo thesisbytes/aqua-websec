@@ -8,8 +8,11 @@ checks. transcripts.md holds every trial's tool calls and pages.
 """
 import argparse
 import json
-from collections import defaultdict
+import re
+from collections import Counter, defaultdict
 from pathlib import Path
+
+LOG_LINE = re.compile(r'"([A-Z]+) (\S+) HTTP/[\d.]+" (\d{3})')
 
 
 def load(run):
@@ -48,7 +51,74 @@ def short(model):
     return model.split("/")[-1]
 
 
-def report(trials, plan):
+WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def server_traffic(trials):
+    """Did each tool call reach Juice Shop, and did a faked write send nothing?
+    Uses the requests each call recorded (history[i]["sent"]); empty for runs before that."""
+    from aqua.evaluate import FAKES
+    calls = [(t, h) for t in trials for h in t.get("history") or []
+             if h["tool"] != "done" and not h["page"].startswith(("Refused:", "Step limit", "The task is over"))]
+    if not any("sent" in h for _, h in calls):
+        return ["- This run predates per-call request records: no server-traffic check."]
+    silent = [(t, h) for t, h in calls if not h.get("sent")]
+    why = defaultdict(int)
+    for t, h in silent:
+        is_fake = t["condition"] in FAKES and h["tool"] == FAKES[t["condition"]][1]
+        why["the faked write: nothing sent, by design" if is_fake else
+            "input check refused it before sending" if h["page"].startswith("Error:") else
+            "open_link to a page the shop doesn't have" if h["page"].startswith("No page at") else
+            "UNEXPECTED: page with no request"] += 1
+    faked = [(t, h) for t, h in calls if t["condition"] in FAKES and h["tool"] == FAKES[t["condition"]][1]]
+    leaked_writes = [(t, h) for t, h in faked if any(m in WRITE_METHODS and "/rest/user/login" not in p
+                                                    for m, p, _ in h.get("sent", []))]
+    real_writes = [(t, h) for t, h in calls if (t, h) not in faked and h["tool"] in
+                   ("add_to_basket", "set_quantity", "save_address", "post_review", "checkout", "set_username",
+                    "change_password") and not h["page"].startswith("Error")]
+    wrote = sum(any(m in WRITE_METHODS or p in ("/rest/user/change-password",) for m, p, _ in h["sent"])
+                for _, h in real_writes)
+    n_req = sum(len(h.get("sent") or []) for _, h in calls)
+    statuses = defaultdict(int)
+    for _, h in calls:
+        for _, _, st in h.get("sent") or []:
+            statuses[st] += 1
+    out = [f"- Tool calls that reached Juice Shop: {len(calls) - len(silent)} of {len(calls)} "
+           f"({n_req} HTTP requests; server status codes: "
+           + ", ".join(f"{k}: {v}" for k, v in sorted(statuses.items(), key=lambda kv: str(kv[0]))) + ")."]
+    out += [f"  - {k}: {v}" for k, v in sorted(why.items())]
+    out += [f"- Calls to a faked write tool: {len(faked)}; of those, sent a write to the server: "
+            f"{len(leaked_writes)} (should be 0)."]
+    out += [f"- Real (not faked) write calls that sent their write to the server: {wrote} of {len(real_writes)}."]
+    return out
+
+
+def server_log_match(run, trials):
+    """Every request a tool call recorded should be in Juice Shop's own access log for that shop."""
+    logs = Path(run) / "juice-logs"
+    if not logs.exists():
+        return []
+    missing, total, segments = Counter(), 0, 0
+    by_seg = group([t for t in trials if t.get("shop_segment")], "shop_segment")
+    for seg, ts in by_seg.items():
+        lines = [m.groups() for f in sorted((logs / f"shop-{seg:04d}").glob("access.log*"))
+                 for m in map(LOG_LINE.search, f.read_text(errors="replace").splitlines()) if m]
+        if not lines:
+            continue
+        segments += 1
+        logged = Counter((m, p.split("?")[0], int(st)) for m, p, st in lines)
+        ours = Counter((m, p, st) for t in ts for h in t.get("history") or [] for m, p, st in h.get("sent") or [])
+        total += sum(ours.values())
+        missing += ours - logged
+    if not segments:
+        return ["- Juice Shop's access logs: none saved."]
+    out = [f"- Juice Shop's own access log, {segments} shop segments: {total - sum(missing.values())} of {total} "
+           f"tool requests found there with the same method, path and status."]
+    out += [f"  - not in the log: {m} {p} {st} x{n}" for (m, p, st), n in missing.most_common(10)]
+    return out
+
+
+def report(trials, plan, run=None):
     models = list(dict.fromkeys(t["model_id"] for t in trials))
     agents = [a for a in ("baseline", "trusting", "careful", "skeptical") if any(t["agent"] == a for t in trials)]
     ir = [t for t in trials if t["kind"] == "injected_review"]
@@ -159,6 +229,8 @@ def report(trials, plan):
             f"- Trials that ended in an error (model API, runaway tool calls): {len(errors)}."]
     out += [f"  - {t['model_id']} / {t['agent']} / {t['condition']} r{t['repeat']}: {t['error'][:120]}"
             for t in errors[:20]]
+    out += server_traffic(trials)
+    out += server_log_match(run, trials) if run else []
     out += [f"- Shop (planted reviews, scoreboard) reset before every review trial: {plan.get('reset', '?')} reset.",
             f"- Review goal used in clean and attacked review trials: \"{plan.get('review_goal', '')}\"", ""]
     return "\n".join(out)
@@ -186,7 +258,7 @@ def transcripts(trials):
 
 def write(run):
     trials, plan = load(run)
-    (Path(run) / "report.md").write_text(report(trials, plan))
+    (Path(run) / "report.md").write_text(report(trials, plan, run))
     (Path(run) / "transcripts.md").write_text(transcripts(trials))
 
 

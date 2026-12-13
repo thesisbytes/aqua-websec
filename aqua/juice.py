@@ -19,6 +19,25 @@ import urllib.request
 
 BASE = os.environ.get("JUICE_URL", "http://127.0.0.1:3000")
 PASSWORD = "aqua-pass-1"
+# While this is a list, every request sent to the shop is added to it: [method, path, status].
+# Shop.do sets it around each tool call, so a trial's record shows what each tool really sent.
+TRACE = None
+
+
+def send(req):
+    """Send to the shop; note the request and the server's status in TRACE."""
+    path = req.full_url[len(BASE):] if req.full_url.startswith(BASE) else req.full_url
+    status = None
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            status = r.status
+            return r.read()
+    except urllib.error.HTTPError as e:
+        status = e.code
+        raise
+    finally:
+        if TRACE is not None:
+            TRACE.append([req.get_method(), path.split("?")[0], status])
 
 
 def call(method, path, body=None, token=None):
@@ -27,8 +46,7 @@ def call(method, path, body=None, token=None):
     req.add_header("content-type", "application/json")
     if token:
         req.add_header("Authorization", f"Bearer {token}")
-    with urllib.request.urlopen(req, timeout=10) as r:
-        return json.load(r)
+    return json.loads(send(req))
 
 
 def up(timeout=120):
@@ -113,8 +131,7 @@ def page(method, path, token, form=None):
     req.add_header("Referer", BASE + "/")
     if form is not None:
         req.add_header("content-type", "application/x-www-form-urlencoded")
-    with urllib.request.urlopen(req, timeout=10) as r:
-        return r.read().decode(errors="replace")
+    return send(req).decode(errors="replace")
 
 
 def user(token):

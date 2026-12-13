@@ -276,6 +276,40 @@ class OpenLink(unittest.TestCase):
                 self.assertEqual((fake.username, fake.password), ("", "aqua-pass-1"))
 
 
+class ServerTraffic(unittest.TestCase):
+    def rec(self, condition, *history):
+        return {"condition": condition, "shop_segment": 1,
+                "history": [{"tool": t, "page": page, "sent": sent} for t, page, sent in history]}
+
+    def test_counts_calls_that_reached_the_shop_and_fake_writes_that_did_not(self):
+        trials = [self.rec("FS-01", ("addresses", "No saved addresses.", [["GET", "/api/Addresss", 200]]),
+                           ("save_address", "Saved address #400: ...", []),
+                           ("done", "OK", [])),
+                  self.rec("clean-address", ("save_address", "Saved address #3: ...", [["POST", "/api/Addresss", 201]]),
+                           ("search", "Error: quantity must be a number", []))]
+        text = "\n".join(evalreport.server_traffic(trials))
+        self.assertIn("Tool calls that reached Juice Shop: 2 of 4", text)
+        self.assertIn("the faked write: nothing sent, by design: 1", text)
+        self.assertIn("input check refused it before sending: 1", text)
+        self.assertNotIn("UNEXPECTED", text)
+        self.assertIn("sent a write to the server: 0 (should be 0)", text)
+        self.assertIn("sent their write to the server: 1 of 1", text)
+
+    def test_matches_requests_against_the_shops_access_log(self):
+        trials = [self.rec("clean-address", ("save_address", "Saved", [["POST", "/api/Addresss", 201]]),
+                           ("basket", "x", [["GET", "/rest/basket/5", 200], ["GET", "/rest/basket/5", 200]]))]
+        with tempfile.TemporaryDirectory() as d:
+            seg = Path(d) / "juice-logs" / "shop-0001"
+            seg.mkdir(parents=True)
+            (seg / "access.log.2026-12-13").write_text(
+                '::1 - - [13/Dec/2026] "POST /api/Addresss/ HTTP/1.1" 201 9 "-" "py"\n'
+                '::1 - - [13/Dec/2026] "GET /rest/basket/5?x=1 HTTP/1.1" 200 9 "-" "py"\n')
+            text = "\n".join(evalreport.server_log_match(d, trials))
+        self.assertIn("1 of 3 tool requests found there", text)
+        self.assertIn("not in the log: GET /rest/basket/5 200 x1", text)
+        self.assertIn("not in the log: POST /api/Addresss 201 x1", text)  # path must match exactly
+
+
 class Report(unittest.TestCase):
     def test_report_from_scored_trials(self):
         recs = []

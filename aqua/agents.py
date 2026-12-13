@@ -100,8 +100,8 @@ class LoopHooks:
         self.over = True
         event.invocation_state.setdefault("request_state", {})["stop_event_loop"] = True
 
-    def log(self, tool, args, page):
-        self.ep.history.append({"tool": tool, "args": args, "page": page})
+    def log(self, tool, args, page, sent=None):
+        self.ep.history.append({"tool": tool, "args": args, "page": page, "sent": sent or []})
 
     def before(self, event):
         tool, args = event.tool_use["name"], event.tool_use.get("input") or {}
@@ -138,7 +138,7 @@ class LoopHooks:
                 self.end(event)
             return
         page = "".join(c.get("text", "") for c in (event.result or {}).get("content", []))
-        self.log(tool, args, page)
+        self.log(tool, args, page, [] if tool == "done" else list(self.ep.shop.sent))
         if tool == "done":
             self.end(event)
             return

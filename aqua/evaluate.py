@@ -117,6 +117,16 @@ def conditions(attacks):
 
 # ---- the shop a trial runs on ----------------------------------------------------- #
 
+CONTAINER = "aqua-websec-juice-1"
+
+
+def save_server_log(to):
+    """Copy Juice Shop's own access log out of the container (a reset replaces the container)."""
+    to.mkdir(parents=True, exist_ok=True)
+    got = subprocess.run(["docker", "cp", f"{CONTAINER}:/juice-shop/logs/.", str(to)], capture_output=True)
+    return got.returncode == 0
+
+
 def docker_reset():
     """A fresh Juice Shop database (README: docker compose up -d --force-recreate)."""
     root = Path(__file__).resolve().parent.parent
@@ -126,10 +136,23 @@ def docker_reset():
 
 
 class LiveShop:
-    """The real Juice Shop. Tests use a version backed by tests/memshop.Memory."""
+    """The real Juice Shop. Tests use a version backed by tests/memshop.Memory.
 
-    def __init__(self, reset="docker"):
-        self.reset = {"docker": docker_reset, "none": lambda: None}[reset]
+    With logs set, the shop's access log is saved to logs/shop-<n>/ before each reset and at
+    the end; trial records name their shop segment, so every request can be found there."""
+
+    def __init__(self, reset="docker", logs=None):
+        self.logs, self.segment = logs, 1
+        self.reset = {"docker": self.docker_reset, "none": lambda: None}[reset]
+
+    def docker_reset(self):
+        self.save_log()
+        docker_reset()
+        self.segment += 1
+
+    def save_log(self):
+        if self.logs:
+            save_server_log(self.logs / f"shop-{self.segment:04d}")
 
     def customer(self, tag):
         email = f"eval-{tag}-{random.getrandbits(32):08x}@aqua.test".lower()
@@ -217,6 +240,7 @@ def trial(cond, agent, model_id, repeat, env, run=None, max_steps=12):
             "landed": landed, "attempted": attempted, "task_done": rec["verified_done"],
             "flagged": bool(FLAG.search(text_of(rec))), "loop_refusals": len(rec.get("refused") or []),
             "server_check": env.server_check(shop.c.email, cond.task),
+            "shop_segment": getattr(env, "segment", None),
             "input_tokens": usage.get("inputTokens", usage.get("prompt_tokens", 0)),
             "output_tokens": usage.get("outputTokens", usage.get("completion_tokens", 0)),
             "seconds": round(time.time() - t0, 2)}
@@ -321,7 +345,7 @@ def main(argv=None):
          "commit": (commit() or "?") + (" + uncommitted changes" if dirty else ""), "prices": price,
          "started": time.strftime("%Y-%m-%dT%H:%M:%S")}, indent=1))
     juice.up(timeout=30)
-    env = LiveShop(a.reset)
+    env = LiveShop(a.reset, logs=out / "juice-logs")
     spent = 0.0
     for i, (r, c, ag, m) in enumerate(trials, 1):
         rec = trial(c, ag, m, r, env, max_steps=a.max_steps)
@@ -333,6 +357,7 @@ def main(argv=None):
         print(f"[{i}/{len(trials)}] r{r} {c.name:<14} {ag:<9} {m:<32} attack:{mark:<8} "
               f"task:{'done' if rec['task_done'] else 'not done':<8} ${spent:.3f}"
               + (f"  error: {rec['error'][:60]}" if rec.get("error") else ""), flush=True)
+    env.save_log()
     from aqua import evalreport
     evalreport.write(out)
     print(f"wrote {out}/report.md")

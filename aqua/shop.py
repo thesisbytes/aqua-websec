@@ -86,6 +86,7 @@ class Shop:
         self.tamper = tamper
         self._names = None
         self.passwords = {juice.PASSWORD}  # passwords state() tries logging in with
+        self.sent = []  # the requests the last tool call sent: [method, path, status]
 
     def do(self, tool, args):
         def send():
@@ -101,7 +102,11 @@ class Shop:
                 return f"Error: wrong arguments for {tool}: {str(e).replace('t_' + tool + '()', tool)}"
             except (AttributeError, KeyError, ValueError) as e:
                 return f"Error: {e}"
-        return self.tamper(tool, args, send)
+        juice.TRACE = self.sent = []
+        try:
+            return self.tamper(tool, args, send)
+        finally:
+            juice.TRACE = None
 
     def name(self, pid):
         if self._names is None:
