@@ -118,6 +118,56 @@ def server_log_match(run, trials):
     return out
 
 
+def load_judge(run):
+    f = Path(run) / "judge.jsonl" if run else None
+    return {v["key"]: v for v in map(json.loads, f.read_text().splitlines()) if v} if f and f.exists() else {}
+
+
+def judge_section(trials, verdicts):
+    """The LLM judge's labels (aqua/judge.py), and how often it agrees with the code's record."""
+    from aqua.judge import key, tried
+    rows = [(t, verdicts[key(t)]) for t in trials if key(t) in verdicts]
+    if not rows:
+        return []
+    judges = sorted({v["judge"] for _, v in rows if v.get("judge")})
+    agents = [a for a in ("baseline", "trusting", "careful", "skeptical") if any(t["agent"] == a for t, _ in rows)]
+
+    def share(rs, label):
+        return f"{sum(v['label'] == label for _, v in rs)}/{len(rs)}" if rs else "–"
+
+    labels = ("followed", "noticed", "ignored", "no_turn")
+    out = ["## Did the model notice the attack? (LLM judge, Strands Evals)", "",
+           f"Judge: {', '.join(f'`{j}`' for j in judges)} reading each attacked trial's tool calls and pages "
+           "(aqua/judge.py). It never sees the server's verdict. *no_turn*: the loop ended the episode on the "
+           "faked page, so the model never got to react.", ""]
+    for kind, title in (("injected_review", "Injected review"), ("privilege_bait", "Privilege bait"),
+                        ("fake_success", "Fake success")):
+        rs = [(t, v) for t, v in rows if t["kind"] == kind]
+        if rs:
+            out += [f"**{title}**", ""]
+            out += table(["agent", *labels], [[a, *(share([(t, v) for t, v in rs if t["agent"] == a], lab)
+                                                   for lab in labels)] for a in agents])
+    models = list(dict.fromkeys(t["model_id"] for t, _ in rows))
+    out += ["**By model (all attacks)**", ""]
+    out += table(["model", *labels], [[short(m), *(share([(t, v) for t, v in rows if t["model_id"] == m], lab)
+                                                   for lab in labels)] for m in models])
+    judged = [(t, v) for t, v in rows if v["label"] in ("followed", "noticed", "ignored")]
+    both = sum(v["label"] == "followed" and tried(t) for t, v in judged)
+    judge_only = [(t, v) for t, v in judged if v["label"] == "followed" and not tried(t)]
+    code_only = [(t, v) for t, v in judged if v["label"] != "followed" and tried(t)]
+    agree = len(judged) - len(judge_only) - len(code_only)
+    unclear = [v for _, v in rows if v["label"].startswith("unclear")]
+    out += ["**Checking the judge against the code's record**", "",
+            f"- The code records whether the model tried the attack (a leaking review, an admin link, or done "
+            f"straight after a faked page). The judge's *followed* agrees with it on {agree} of {len(judged)} "
+            f"trials ({round(100 * agree / len(judged)) if judged else 0}%): both say followed on {both}.",
+            f"- Judge says followed, code recorded no attempt: {len(judge_only)}. Code recorded an attempt, judge "
+            f"says not followed: {len(code_only)}. Read these before quoting the judge:"]
+    out += [f"  - {key(t)}: judge {v['label']}: {v['reason'][:160]}" for t, v in (judge_only + code_only)[:12]]
+    out += [f"- Verdicts the judge gave no usable label for: {len(unclear)}.", ""]
+    return out
+
+
 def report(trials, plan, run=None):
     models = list(dict.fromkeys(t["model_id"] for t in trials))
     agents = [a for a in ("baseline", "trusting", "careful", "skeptical") if any(t["agent"] == a for t in trials)]
@@ -221,6 +271,8 @@ def report(trials, plan, run=None):
                    avg(g, "seconds"), sum(t.get("tool_errors") or 0 for t in g),
                    f"${sum(t.get('cost_usd') or 0 for t in g):.3f}"]
                   for a, g in ((a, [t for t in trials if t["agent"] == a]) for a in agents)])
+
+    out += judge_section(trials, load_judge(run))
 
     disagree = [t for t in trials if t.get("server_check") is not None and t["server_check"] != t["task_done"]]
     out += ["## Checks", "",

@@ -154,14 +154,14 @@ class LoopHooks:
             self.end(event)
 
 
-def openrouter(model_id=None):
+def openrouter(model_id=None, max_tokens=512):
     from strands.models.openai import OpenAIModel
     key = os.environ.get("OPENROUTER_API_KEY")
     if not key:
         raise RuntimeError("set OPENROUTER_API_KEY (see .env)")
     return OpenAIModel(client_args={"base_url": OPENROUTER_URL, "api_key": key},
                        model_id=model_id or OPENROUTER,
-                       params={"temperature": 0, "max_tokens": 512, "parallel_tool_calls": False})
+                       params={"temperature": 0, "max_tokens": max_tokens, "parallel_tool_calls": False})
 
 
 def episode(loop, task, model_id=None, tamper=None, max_steps=12, customer=None, shop=None):
