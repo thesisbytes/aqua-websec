@@ -1,6 +1,6 @@
 """Query helpers over the attack sets.
 
-Jeff's loops should consume ``pool()`` only. The final evaluation consumes
+The customer loops should be built against ``pool()`` only. The final evaluation consumes
 ``heldout()`` (and may also re-run the pool). ``everything()`` is for tooling
 such as counting or exporting, not for training/tuning a loop.
 """

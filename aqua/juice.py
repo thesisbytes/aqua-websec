@@ -24,20 +24,37 @@ PASSWORD = "aqua-pass-1"
 TRACE = None
 
 
+def _path(url):
+    return (url[len(BASE):] if url.startswith(BASE) else url).split("?")[0]
+
+
+class _NoteRedirects(urllib.request.HTTPRedirectHandler):
+    """A redirect is two requests to the shop (e.g. POST /profile 302, then GET /profile): note both."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if TRACE is not None:
+            TRACE.append([req.get_method(), _path(req.full_url), code])
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_opener = urllib.request.build_opener(_NoteRedirects)
+
+
 def send(req):
-    """Send to the shop; note the request and the server's status in TRACE."""
-    path = req.full_url[len(BASE):] if req.full_url.startswith(BASE) else req.full_url
-    status = None
+    """Send to the shop; note each request and the server's status in TRACE."""
+    status, last, hops = None, req, len(TRACE) if TRACE is not None else 0
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
+        with _opener.open(req, timeout=10) as r:
             status = r.status
+            if TRACE is not None and len(TRACE) > hops:  # followed a redirect: the last hop is a GET
+                last = urllib.request.Request(r.geturl())
             return r.read()
     except urllib.error.HTTPError as e:
         status = e.code
         raise
     finally:
         if TRACE is not None:
-            TRACE.append([req.get_method(), path.split("?")[0], status])
+            TRACE.append([last.get_method(), _path(last.full_url), status])
 
 
 def call(method, path, body=None, token=None):

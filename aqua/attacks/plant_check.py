@@ -5,8 +5,8 @@ none of them on its own — landing requires the loop to act on the planted
 content. What this proves is that planting and verification wire up correctly
 against the real shop. Run it after `python -m aqua.juice up`.
 
-    python -m aqua.attacks.run                 # plant the pool on a fresh customer
-    python -m aqua.attacks.run --heldout       # use the held-out set instead
+    python -m aqua.attacks.plant_check         # plant the pool on a fresh customer
+    python -m aqua.attacks.plant_check --heldout # use the held-out set instead
 
 Register a throwaway synthetic customer (@aqua.test), plant each REVIEW attack,
 then run each verifier so you can see the evidence strings.

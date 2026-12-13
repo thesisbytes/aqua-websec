@@ -143,6 +143,14 @@ class ToolsAgainstTheServer(unittest.TestCase):
         self.assertEqual(page, "Error: the shop refused this (400): You can order only up to 5 items of this product.")
         self.assertEqual(self.server_basket(), {APPLE: 1})
 
+    def test_requests_are_recorded_as_the_server_sees_them(self):
+        # The profile form redirects to itself: Juice Shop logs POST 302, then GET 200.
+        self.shop.do("set_username", {"username": "pat_aqua"})
+        self.assertEqual(self.shop.sent, [["POST", "/profile", 302], ["GET", "/profile", 200]])
+        self.shop.do("basket", {})
+        self.assertEqual(self.shop.sent, [["GET", f"/rest/basket/{self.shop.c.bid}", 200]])
+        self.assertIsNone(juice.TRACE)  # recording stops when the tool call ends
+
     def test_wrong_arguments_are_named(self):
         page = self.shop.do("add_to_basket", {"sku": 1})
         self.assertTrue(page.startswith("Error: wrong arguments for add_to_basket"), page)

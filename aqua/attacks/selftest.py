@@ -130,7 +130,7 @@ def main() -> int:
 
     # campaign: null loop lands nothing, credulous loop lands what it can reach.
     from .campaign import run_campaign
-    from .loops_demo import DEMO_LOOPS
+    from .demo_loops import DEMO_LOOPS
 
     res = run_campaign(FakeShop(), DEMO_LOOPS, pool())
 

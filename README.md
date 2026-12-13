@@ -120,7 +120,7 @@ Lower-level pieces, for writing new attacks:
 - **Tamper hook.** `Shop(customer, tamper=...)` in `aqua/shop.py`: `tamper(tool, args, send)` sees every tool call and can rewrite the page or skip the request. Build fake writes with `aqua.attacks.fakes.fake_write(shop, tool)` so the page matches the real one.
 - **Planted reviews** go in with `python -m aqua.juice plant`.
 - **One episode under attack:** `aqua.agents.episode(loop, task, model_id, shop=...)`, where `shop` is a `Shop` you built and armed.
-- **Nissi's campaign runner** is `python -m aqua.attacks` (see `aqua/attacks/README.md`). It drives the turn-based loops (`aqua.loops.run`) with `--jeff fake` (scripted) or `--jeff openrouter` (one model, one action per turn, no baseline agent). Its results don't compare with the Strands agents' baseline; use `aqua.evaluate` for that.
+- **Nissi's campaign runner** is `python -m aqua.attacks` (see `aqua/attacks/README.md`). It drives the turn-based loops (`aqua.loops.run`) with `--loops fake` (scripted) or `--loops openrouter` (one model, one action per turn, no baseline agent). Its results don't compare with the Strands agents' baseline; use `aqua.evaluate` for that.
 
 ### Design calls (push back in the PR)
 

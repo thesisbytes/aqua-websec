@@ -1,6 +1,6 @@
 """Reference stand-in loops for exercising the campaign runner.
 
-These are NOT the customer agents under study. Jeff's trusting / careful /
+These are NOT the customer agents under study. The real trusting / careful /
 skeptical loops are real model-driven loops; these are a few lines of scripted
 behaviour with no model, here only so the plant -> run -> verify -> score
 pipeline can be run end to end before the real loops exist.

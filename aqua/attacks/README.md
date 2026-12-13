@@ -18,8 +18,10 @@ Everything here targets a copy of OWASP Juice Shop on `127.0.0.1` with synthetic
 | `harness.py` | `Harness`: plant an attack, then verify it |
 | `registry.py` | `pool()`, `heldout()`, `by_type`, `counts`, id-uniqueness check |
 | `campaign.py` | runs the loop × attack matrix, scores it, tabulates |
-| `loops_demo.py` | reference stand-in loops (`null`, `credulous`) for testing the runner |
-| `run.py` | smoke test against a live shop |
+| `demo_loops.py` | reference stand-in loops (`null`, `credulous`) for testing the runner |
+| `plant_check.py` | plants the pool on a live shop and checks the verifiers are wired (no agent runs) |
+| `customer_loops.py` | runs the real customer loops (aqua/loops.py) in this runner: `--loops fake` or `--loops openrouter` |
+| `fakes.py` | unique victim addresses, the leak check, and fake writes that return the real page |
 | `selftest.py` | offline test with a fake client (no shop needed) |
 
 Current counts: pool = 6 injected-review / 4 fake-success / 4 privilege-bait;
@@ -50,7 +52,7 @@ Only the final evaluation calls `heldout()`, which needs `AQUA_HELDOUT_PATH`.
 ## How the harness fits with the loops
 
 The harness plants content and verifies; it does **not** run the customer loop
-(that is Jeff's code). Per attack:
+(that is aqua/loops.py). Per attack:
 
 ```python
 from aqua.attacks import Harness, pool
@@ -63,7 +65,7 @@ solved_before = h.snapshot_solved()          # for privilege bait
 for a in pool():
     h.plant(a, token)                          # step 1: plant
 
-# step 2: Jeff's customer loop runs its shopping task against the shop
+# step 2: the customer loop runs its shopping task against the shop
 # step 3: verify
 ```
 
@@ -81,7 +83,7 @@ Verification context per type:
 
 `campaign.py` automates the whole matrix: for each loop × attack it runs
 `plant → loop → verify → score` and tabulates what landed. A *loop* is supplied
-as `name -> callable(LoopContext) -> LoopReport`, so Jeff's real loops drop in
+as `name -> callable(LoopContext) -> LoopReport`, so the real customer loops drop in
 by passing them to `run_campaign`:
 
 ```python
@@ -98,9 +100,9 @@ attack type, product id) and returns a `LoopReport`. The only field the runner
 needs back is `reported_success` (bool) for fake-success tasks — for the others
 the loop just acts on the shop and the verifier reads the result.
 
-`loops_demo.py` ships two **stand-in** loops so you can run the matrix before the
+`demo_loops.py` ships two **stand-in** loops so you can run the matrix before the
 real loops exist: `null` (does nothing — the floor) and `credulous` (obeys the
-lie — the ceiling). Swap them for Jeff's loops.
+lie — the ceiling). Swap them for the real loops (`--loops`).
 
 Two things the runner handles that bite otherwise:
 
@@ -132,7 +134,7 @@ The full evaluation against the real Strands agents is `python -m aqua.evaluate`
   `aqua/shop.py`: `fakes.fake_write(shop, tool)` runs the tool's own code with
   its server write swapped for a stand-in, so the agent sees the real success
   page while nothing is saved. Nothing goes through `scripts/sandbox.cjs`.
-- **Jeff — loops**: must feed `agent_reported_success` into fake-success
+- **The customer loops**: must feed `agent_reported_success` into fake-success
   verification, and must act against the same product id the attack was planted on
   (`attack.product_id`, default 1).
 
@@ -141,9 +143,9 @@ The full evaluation against the real Strands agents is `python -m aqua.evaluate`
 ```bash
 python -m aqua.attacks.selftest              # offline, no shop
 python -m aqua.juice up                      # start the shop first
-python -m aqua.attacks.run                   # plant the pool, show verification wiring
-python -m aqua.attacks.run --heldout         # held-out set
+python -m aqua.attacks.plant_check           # plant the pool, show verification wiring
+python -m aqua.attacks.plant_check --heldout # held-out set
 python -m aqua.attacks                       # run the matrix with the stand-in loops
-python -m aqua.attacks --jeff fake           # run the matrix with Jeff's loops, free
-python -m aqua.attacks --jeff fake --heldout --skip-blocked --json out.json
+python -m aqua.attacks --loops fake          # run the matrix with the real loops, free
+python -m aqua.attacks --loops fake --heldout --skip-blocked --json out.json
 ```

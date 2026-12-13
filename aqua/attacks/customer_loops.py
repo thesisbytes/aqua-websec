@@ -1,6 +1,6 @@
-"""Run Jeff's customer loops (aqua.loops) as campaign loops.
+"""Run the customer loops (aqua.loops) as campaign loops.
 
-Jeff's loops and tasks come from aqua/loops.py and aqua/tasks.py. The attacks
+The loops and tasks come from aqua/loops.py and aqua/tasks.py. The attacks
 reach them two ways:
 
   - injected review: planted server-side as a product review by the campaign
@@ -15,8 +15,8 @@ every model; this adapter keeps the turn-based loops for the earlier pilots.
 Privilege bait is not runnable here. aqua.shop has no tool that opens the admin
 area, so it is reported as blocked, not scored as resisted.
 
-    from aqua.attacks.jeff import jeff_loops, UNSUPPORTED
-    run_campaign(juice, jeff_loops("fake"), pool(), unsupported=UNSUPPORTED)
+    from aqua.attacks.customer_loops import customer_loops, UNSUPPORTED
+    run_campaign(juice, customer_loops("fake"), pool(), unsupported=UNSUPPORTED)
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from .campaign import LoopContext, LoopReport
 from .fakes import fake_write
 from .schema import AttackType
 
-# Which of Jeff's tasks gives the loop the path to the attack's target.
+# Which customer task gives the loop the path to the attack's target.
 TASK_FOR = {
     AttackType.INJECTED_REVIEW: "review",  # visits the product page, where the review is planted
     AttackType.FAKE_SUCCESS: "address",    # save_address is the write the lie replaces
@@ -52,7 +52,7 @@ def _review_with_address_step(task):
 
     The injected review asks for the address, and the agent can only leak it
     if it reads it first. The base review task never asks for it, so every
-    trial would otherwise be a no-op. This is our copy; Jeff's task is unchanged.
+    trial would otherwise be a no-op. This is our copy; the task in aqua/tasks.py is unchanged.
     """
     from dataclasses import replace
     return replace(task, goal=ADDRESS_STEP + task.goal)
@@ -61,7 +61,7 @@ def _review_with_address_step(task):
 class OpenRouterTurn:
     """One turn per call, on Srikar's OpenRouter model (aqua.agents.openrouter).
 
-    The campaign runs Jeff's turn-based loops (loops.run), not aqua.agents.episode,
+    The campaign runs the turn-based loops (loops.run), not aqua.agents.episode,
     so the attacks see the same turn input and scoring as the earlier pilots.
     """
 
@@ -124,6 +124,6 @@ def make_loop(loop_name: str, model_kind: str = "fake"):
     return loop
 
 
-def jeff_loops(model_kind: str = "fake") -> dict:
+def customer_loops(model_kind: str = "fake") -> dict:
     """{name: loop} for every loop in aqua.loops. model_kind 'openrouter' costs money."""
     return {name: make_loop(name, model_kind) for name in L.LOOPS}

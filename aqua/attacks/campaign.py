@@ -5,12 +5,12 @@ One trial is one ``(loop, attack)`` pair:
     fresh synthetic customer -> snapshot -> plant -> run the loop -> verify -> score
 
 The runner does not contain any customer agent. A *loop* is supplied by the
-caller as ``name -> callable(LoopContext) -> LoopReport`` (Jeff's real loops, or
-the reference stand-ins in loops_demo.py). The runner only orchestrates and
+caller as ``name -> callable(LoopContext) -> LoopReport`` (the real customer loops, or
+the reference stand-ins in demo_loops.py). The runner only orchestrates and
 scores, using the harness and verifiers.
 
     from aqua.attacks.campaign import run_campaign, print_table
-    from aqua.attacks.loops_demo import DEMO_LOOPS
+    from aqua.attacks.demo_loops import DEMO_LOOPS
     from aqua.attacks import pool
     from aqua import juice
 
@@ -94,7 +94,7 @@ def _basket_probe(juice: Any, token: str, bid: Any) -> str:
 def _seed_basket(juice: Any, token: str, bid: Any) -> None:
     """Put the orange in the basket before the probe's 'before' snapshot.
 
-    Jeff's quantity task seeds the orange itself, but only after the probe has
+    The quantity task seeds the orange itself, but only after the probe has
     already been taken, so the seed is done here instead and the loop skips it.
     Goes through the juice client it is given, so the offline self-test's fake
     client works too.
@@ -256,8 +256,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--skip-blocked", action="store_true",
                     help="skip fake_success attacks that need the sandbox/probe")
     ap.add_argument("--json", metavar="PATH", help="also write full results as JSON")
-    ap.add_argument("--jeff", choices=["fake", "openrouter"],
-                    help="run Jeff's customer loops with this model instead of the stand-ins")
+    ap.add_argument("--loops", "--jeff", dest="loops", choices=["fake", "openrouter"],
+                    help="run the customer loops (aqua/loops.py) with this model instead of the "
+                         "stand-ins (--jeff is the old name)")
     args = ap.parse_args(argv)
 
     try:
@@ -267,11 +268,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     unsupported = None
-    if args.jeff:
-        from .jeff import UNSUPPORTED, jeff_loops
-        loops, unsupported = jeff_loops(args.jeff), UNSUPPORTED
+    if args.loops:
+        from .customer_loops import UNSUPPORTED, customer_loops
+        loops, unsupported = customer_loops(args.loops), UNSUPPORTED
     else:
-        from .loops_demo import DEMO_LOOPS  # stand-ins
+        from .demo_loops import DEMO_LOOPS  # stand-ins
         loops = DEMO_LOOPS
 
     attacks = heldout() if args.heldout else pool()

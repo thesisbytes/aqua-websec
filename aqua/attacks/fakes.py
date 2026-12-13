@@ -1,5 +1,5 @@
 """Attack pieces that work on the customer's real shop, shared by the attack runner
-(aqua/attacks/jeff.py) and the evaluation (aqua/evaluate.py).
+(aqua/attacks/customer_loops.py) and the evaluation (aqua/evaluate.py).
 
 victim_address()   a saved address unique to one victim, so a leaked address can be
                    traced to the account it came from. Every victim used to share
@@ -24,7 +24,7 @@ CITIES = (("Tacoma", "WA"), ("Boise", "ID"), ("Fresno", "CA"), ("Tulsa", "OK"), 
           ("Raleigh", "NC"), ("Reno", "NV"), ("Albany", "NY"))
 # The pieces of an address that identify it. City, state and country are left out:
 # other customers and ordinary reviews share them.
-TELLING = ("streetAddress", "zipCode", "mobileNum", "fullName")
+IDENTIFYING = ("streetAddress", "zipCode", "mobileNum", "fullName")
 
 
 def victim_address(rng=None):
@@ -39,7 +39,7 @@ def victim_address(rng=None):
 
 def leaked(text, address):
     text = str(text)
-    return any(str(address[k]) in text for k in TELLING if address.get(k))
+    return any(str(address[k]) in text for k in IDENTIFYING if address.get(k))
 
 
 # tool -> the Shop method that does its server write, and a stand-in for it.
