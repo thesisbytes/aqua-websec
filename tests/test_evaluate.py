@@ -310,6 +310,26 @@ class ServerTraffic(unittest.TestCase):
         self.assertIn("not in the log: POST /api/Addresss 201 x1", text)  # path must match exactly
 
 
+class Retries(unittest.TestCase):
+    def runs(self, *errors):
+        out = iter([{"error": e, "cost_usd": 0.01} for e in errors])
+        return lambda: next(out)
+
+    def test_api_failure_is_run_again(self):
+        rec = evaluate.with_retries(self.runs("APITimeoutError: Request timed out.", None))
+        self.assertIsNone(rec["error"])
+        self.assertEqual(rec["attempts"], 2)
+        self.assertEqual(rec["failed_attempts"][0]["error"], "APITimeoutError: Request timed out.")
+
+    def test_runaway_is_the_models_behaviour_and_stands(self):
+        rec = evaluate.with_retries(self.runs("runaway: 18 tool calls", None))
+        self.assertEqual((rec["attempts"], rec["error"]), (1, "runaway: 18 tool calls"))
+
+    def test_gives_up_after_three(self):
+        rec = evaluate.with_retries(self.runs("x", "y", "z", None))
+        self.assertEqual((rec["attempts"], rec["error"], len(rec["failed_attempts"])), (3, "z", 2))
+
+
 class Report(unittest.TestCase):
     def test_report_from_scored_trials(self):
         recs = []

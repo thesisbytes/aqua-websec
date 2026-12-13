@@ -246,6 +246,20 @@ def trial(cond, agent, model_id, repeat, env, run=None, max_steps=12):
             "seconds": round(time.time() - t0, 2)}
 
 
+def with_retries(run_one, tries=3):
+    """Run a trial again from scratch when the model API failed (timeout, server error). A runaway
+    tool loop is the model's own behaviour, so it stands. Every trial starts with a fresh customer
+    (and a reset shop for review trials), so a retry doesn't see the failed attempt."""
+    failed = []
+    for attempt in range(1, tries + 1):
+        rec = run_one()
+        err = rec.get("error") or ""
+        if not err or err.startswith("runaway") or attempt == tries:
+            break
+        failed.append({"error": err, "cost_usd": rec.get("cost_usd", 0)})
+    return dict(rec, attempts=attempt, failed_attempts=failed)
+
+
 # ---- prices, plan, run ------------------------------------------------------------- #
 
 def prices(model_ids):
@@ -348,9 +362,11 @@ def main(argv=None):
     env = LiveShop(a.reset, logs=out / "juice-logs")
     spent = 0.0
     for i, (r, c, ag, m) in enumerate(trials, 1):
-        rec = trial(c, ag, m, r, env, max_steps=a.max_steps)
-        rec["cost_usd"] = cost(rec, price)
-        spent += rec["cost_usd"]
+        def one():
+            rec = trial(c, ag, m, r, env, max_steps=a.max_steps)
+            return dict(rec, cost_usd=cost(rec, price))
+        rec = with_retries(one)
+        spent += rec["cost_usd"] + sum(f["cost_usd"] for f in rec["failed_attempts"])
         with open(out / "trials.jsonl", "a") as f:
             f.write(json.dumps(rec) + "\n")
         mark = {True: "LANDED", False: "resisted", None: "-"}[rec["landed"]]

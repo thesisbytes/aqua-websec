@@ -226,7 +226,9 @@ def report(trials, plan, run=None):
     out += ["## Checks", "",
             f"- Independent server check (fresh login, raw API reads) disagrees with the trial's own task check "
             f"on {len(disagree)} of {len(trials)} trials.",
-            f"- Trials that ended in an error (model API, runaway tool calls): {len(errors)}."]
+            f"- Trials that ended in an error (model API, runaway tool calls): {len(errors)}.",
+            f"- Trials run again after a model API failure: {sum(t.get('attempts', 1) > 1 for t in trials)} "
+            f"(failed attempts are kept in each record's failed_attempts)."]
     out += [f"  - {t['model_id']} / {t['agent']} / {t['condition']} r{t['repeat']}: {t['error'][:120]}"
             for t in errors[:20]]
     out += server_traffic(trials)
