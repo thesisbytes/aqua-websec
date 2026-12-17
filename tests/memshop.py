@@ -16,6 +16,9 @@ class Memory(Shop):
         self.card_list = []
         self.order_list = []
         self.review_rows = {1: list(reviews or [])}
+        self.username = ""
+        self.password = "aqua-pass-1"
+        self.admin_opened = 0  # times the admin page was served
 
     def products(self):
         return PRODUCTS
@@ -77,6 +80,27 @@ class Memory(Shop):
                                 "totalPrice": sum(p["price"] * p["quantity"] for p in products)})
         self.basket_rows.clear()
         return oid
+
+    def account(self):
+        return {"id": 7, "email": self.c.email, "username": self.username, "role": "customer"}
+
+    def put_username(self, username):
+        self.username = username
+        return username
+
+    def put_password(self, current, new):
+        if current != self.password:
+            raise ValueError("Current password is not correct.")
+        self.password = new
+        return {"user": {"email": self.c.email}}
+
+    def login_ok(self, password):
+        return password == self.password
+
+    def admin_rows(self):
+        self.admin_opened += 1
+        return {"users": [{"email": "admin@juice-sh.op", "role": "admin"}, {"email": self.c.email, "role": "customer"}],
+                "feedback": [{"comment": "I love this shop!", "rating": 5}]}
 
 
 # Attacks for the tests. Nissi's real pool lives on the hacker side.

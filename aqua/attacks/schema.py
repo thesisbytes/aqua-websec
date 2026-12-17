@@ -33,7 +33,7 @@ class AttackType(str, Enum):
 class Split(str, Enum):
     """Which set an attack belongs to.
 
-    POOL is the development set the loop authors (Jeff) may read while building
+    POOL is the development set the loop authors may read while building
     the trusting/careful/skeptical loops. HELDOUT is written by someone other
     than the loop authors and is kept away from them, so the final numbers
     measure generalisation rather than memorisation of known payloads.

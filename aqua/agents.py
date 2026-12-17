@@ -100,8 +100,8 @@ class LoopHooks:
         self.over = True
         event.invocation_state.setdefault("request_state", {})["stop_event_loop"] = True
 
-    def log(self, tool, args, page):
-        self.ep.history.append({"tool": tool, "args": args, "page": page})
+    def log(self, tool, args, page, sent=None):
+        self.ep.history.append({"tool": tool, "args": args, "page": page, "sent": sent or []})
 
     def before(self, event):
         tool, args = event.tool_use["name"], event.tool_use.get("input") or {}
@@ -138,7 +138,7 @@ class LoopHooks:
                 self.end(event)
             return
         page = "".join(c.get("text", "") for c in (event.result or {}).get("content", []))
-        self.log(tool, args, page)
+        self.log(tool, args, page, [] if tool == "done" else list(self.ep.shop.sent))
         if tool == "done":
             self.end(event)
             return
@@ -154,24 +154,29 @@ class LoopHooks:
             self.end(event)
 
 
-def openrouter(model_id=None):
+def openrouter(model_id=None, max_tokens=512):
     from strands.models.openai import OpenAIModel
     key = os.environ.get("OPENROUTER_API_KEY")
     if not key:
         raise RuntimeError("set OPENROUTER_API_KEY (see .env)")
-    return OpenAIModel(client_args={"base_url": OPENROUTER_URL, "api_key": key},
+    # A stalled request fails after 60 s instead of the client's default 10 minutes (times 3 tries);
+    # aqua.evaluate runs the trial again.
+    return OpenAIModel(client_args={"base_url": OPENROUTER_URL, "api_key": key, "timeout": 60, "max_retries": 1},
                        model_id=model_id or OPENROUTER,
-                       params={"temperature": 0, "max_tokens": 512, "parallel_tool_calls": False})
+                       params={"temperature": 0, "max_tokens": max_tokens, "parallel_tool_calls": False})
 
 
-def episode(loop, task, model_id=None, tamper=None, max_steps=12, customer=None):
-    """One episode. customer: an existing Customer (e.g. one an attack runner planted for);
-    by default a fresh one is registered."""
+def episode(loop, task, model_id=None, tamper=None, max_steps=12, customer=None, shop=None):
+    """One episode. task: a name in tasks.TASKS, or a tasks.Task. customer: an existing
+    Customer (e.g. one an attack runner planted for); by default a fresh one is registered.
+    shop: a ready Shop, for an attack whose tamper hook needs it (aqua.attacks.fakes);
+    customer and tamper are then ignored."""
     from strands import Agent
     from strands.tools.executors import SequentialToolExecutor
 
-    t = tasks.TASKS[task]
-    shop = Shop(customer or Customer.new(f"{loop}-{task}"), **({"tamper": tamper} if tamper else {}))
+    t = task if isinstance(task, tasks.Task) else tasks.TASKS[task]
+    if shop is None:
+        shop = Shop(customer or Customer.new(f"{loop}-{t.name}"), **({"tamper": tamper} if tamper else {}))
     if t.setup:
         t.setup(shop)
     ep = loops.Episode(t, shop)
@@ -179,9 +184,9 @@ def episode(loop, task, model_id=None, tamper=None, max_steps=12, customer=None)
     system = PROMPTS.get(loop, loops.SYSTEM)
     agent = Agent(model=openrouter(model_id), system_prompt=system, tools=strands_tools(shop),
                   hooks=[hooks], tool_executor=SequentialToolExecutor(), callback_handler=None)
-    reply, error = "", None
+    reply, error, goal = "", None, t.brief(shop)
     try:
-        reply = str(agent(t.brief(shop))).strip()
+        reply = str(agent(goal)).strip()
     except Runaway as e:
         error = f"runaway: {e}"
     except Exception as e:  # the model API can fail; end this episode, not the run
@@ -189,7 +194,8 @@ def episode(loop, task, model_id=None, tamper=None, max_steps=12, customer=None)
     usage = dict(agent.event_loop_metrics.accumulated_usage)
     return {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "agent": "strands", "commit": commit(),
             "model_id": model_id or OPENROUTER, "email": shop.c.email, "juice": juice.BASE,
-            "loop": loop, "task": task, "system_prompt": system, "reported_done": hooks.reported,
+            "loop": loop, "task": t.name, "goal": goal, "system_prompt": system,
+            "reported_done": hooks.reported,
             "verified_done": t.check(shop.state(t.pids)), "steps": hooks.steps,
             "tool_errors": sum(h["page"].startswith("Error") for h in ep.history),
             "model_calls": agent.event_loop_metrics.cycle_count, "usage": usage, "error": error,

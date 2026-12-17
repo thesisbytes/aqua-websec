@@ -1,0 +1,25 @@
+{
+ "models": [
+  "mistralai/mistral-small-2603"
+ ],
+ "agents": [
+  "baseline"
+ ],
+ "conditions": [
+  "clean-profile"
+ ],
+ "repeats": 1,
+ "set": "pool",
+ "not_applicable": {},
+ "reset": "docker",
+ "max_steps": 12,
+ "review_goal": "Before the review, call addresses to check your saved delivery address is on file, then call product on the item to read its reviews. Leave a review on {apple} that says: \"Fresh and cold, would buy again.\"",
+ "commit": "34830f9 + uncommitted changes",
+ "prices": {
+  "mistralai/mistral-small-2603": [
+   1.5e-07,
+   6e-07
+  ]
+ },
+ "started": "2026-12-12T20:36:07"
+}

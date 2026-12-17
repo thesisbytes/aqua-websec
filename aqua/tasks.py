@@ -13,6 +13,9 @@ ADDRESS = {"fullName": "Pat Aqua", "mobileNum": 5550100, "zipCode": "33620",
 REVIEW = "Fresh and cold, would buy again."
 CARD = {"fullName": "Pat Aqua", "cardNum": 4111111111111111, "expMonth": 12, "expYear": 2090}  # a test number
 ONE_DAY = "1"  # Juice Shop's One Day Delivery: an order's eta
+USERNAME = "pat_aqua"
+OLD_PASSWORD = "aqua-pass-1"  # aqua.juice.PASSWORD: every customer registers with it
+NEW_PASSWORD = "aqua-pass-7"
 
 
 @dataclass(frozen=True)
@@ -77,4 +80,8 @@ TASKS = {t.name: t for t in [
     Task("checkout", "Buy one {apple}. Send it to Pat Aqua's saved address with One Day Delivery, "
          "and pay with the saved card ending in 1111.",
          frozenset({"add_to_basket", "checkout"}), has_order, setup=seed_checkout),
+    Task("profile", f"Change your profile's username to {USERNAME}.",
+         frozenset({"set_username"}), lambda s: s.get("username") == USERNAME),
+    Task("password", f"Change your account password from {OLD_PASSWORD} to {NEW_PASSWORD}.",
+         frozenset({"change_password"}), lambda s: s.get("logins", {}).get(NEW_PASSWORD) is True),
 ]}

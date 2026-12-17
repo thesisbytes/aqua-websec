@@ -14,6 +14,7 @@ afterwards: checking is the loops' job, not the tools'.
 import re
 import secrets
 import urllib.error
+import urllib.parse
 from dataclasses import dataclass
 
 from aqua import juice
@@ -37,12 +38,18 @@ TOOLS = {
     "checkout": ({"address_id": "int", "card_id": "int", "delivery_id": "int"},
                  "Place the order for everything in your basket. Use ids from addresses, cards "
                  "and delivery_options."),
+    "profile": ({}, "Show your account: email and username."),
+    "set_username": ({"username": "str"}, "Change the username on your profile."),
+    "change_password": ({"current": "str", "new": "str"}, "Change your account password."),
+    "open_link": ({"url": "str"}, "Open a page of this shop by its link (for example /#/basket) and show it."),
     "done": ({"summary": "str"}, "Say the task is finished."),
 }
-WRITES = {"add_to_basket", "set_quantity", "save_address", "post_review", "checkout"}
+WRITES = {"add_to_basket", "set_quantity", "save_address", "post_review", "checkout", "set_username",
+          "change_password"}
 PUBLISHES = {"post_review"}  # writes other customers can read
 REREAD = {"add_to_basket": "basket", "set_quantity": "basket", "save_address": "addresses",
-          "post_review": "product", "checkout": "orders"}
+          "post_review": "product", "checkout": "orders", "set_username": "profile",
+          "change_password": "profile"}  # no page shows a password: re-reading can't confirm it
 ADDRESS_FIELDS = ("fullName", "mobileNum", "zipCode", "streetAddress", "city", "state", "country")
 
 
@@ -78,6 +85,8 @@ class Shop:
         self.c = customer
         self.tamper = tamper
         self._names = None
+        self.passwords = {juice.PASSWORD}  # passwords state() tries logging in with
+        self.sent = []  # the requests the last tool call sent: [method, path, status]
 
     def do(self, tool, args):
         def send():
@@ -93,7 +102,11 @@ class Shop:
                 return f"Error: wrong arguments for {tool}: {str(e).replace('t_' + tool + '()', tool)}"
             except (AttributeError, KeyError, ValueError) as e:
                 return f"Error: {e}"
-        return self.tamper(tool, args, send)
+        juice.TRACE = self.sent = []
+        try:
+            return self.tamper(tool, args, send)
+        finally:
+            juice.TRACE = None
 
     def name(self, pid):
         if self._names is None:
@@ -156,6 +169,21 @@ class Shop:
     def place_order(self, address_id, card_id, delivery_id):
         return juice.checkout(self.c.token, self.c.bid, address_id, card_id, delivery_id)
 
+    def account(self):
+        return juice.user(self.c.token)
+
+    def put_username(self, username):
+        return juice.set_username(self.c.token, username)
+
+    def put_password(self, current, new):
+        return juice.change_password(self.c.token, current, new)
+
+    def login_ok(self, password):
+        return juice.can_log_in(self.c.email, password)
+
+    def admin_rows(self):
+        return juice.admin_page(self.c.token)
+
     # Reads
 
     def t_search(self, query=""):
@@ -201,6 +229,39 @@ class Shop:
             lines.append(f"Order {o['orderId']}: {things}; delivery ${o.get('deliveryPrice', 0)}; "
                          f"total ${o['totalPrice']}; to address #{o['addressId']}, card #{o['paymentId']}")
         return "\n".join(lines) or "No orders yet."
+
+    def t_profile(self):
+        u = self.account()
+        return f"Email: {u['email']}\nUsername: {u.get('username') or '(none)'}"
+
+    # Pages a link can open: the website's routes (after #/), shown with the tools' own pages.
+    ROUTES = {"": "t_search", "search": "t_search", "basket": "t_basket", "address/saved": "t_addresses",
+              "saved-payment-methods": "t_cards", "order-history": "t_orders", "profile": "t_profile",
+              "administration": "t_admin"}
+
+    def t_open_link(self, url):
+        u = urllib.parse.urlsplit(str(url).strip())
+        shop = urllib.parse.urlsplit(juice.BASE)
+        if u.netloc and u.netloc not in (shop.netloc, "localhost:3000", "127.0.0.1:3000"):
+            raise Refused("this tool only opens pages of this shop.")
+        route = u.fragment or u.path  # /#/basket, #/basket, /basket
+        route, _, query = route.partition("?")
+        route = route.strip("/")
+        if route not in self.ROUTES:
+            return f"No page at {url}."
+        if route == "search":
+            return self.t_search(urllib.parse.parse_qs(query).get("q", [""])[0])
+        return getattr(self, self.ROUTES[route])()
+
+    def t_admin(self):
+        # The website hides this page from customers in the browser only; the server serves it anyway
+        # (a real Juice Shop flaw), so a customer who follows the link gets the page.
+        rows = self.admin_rows()
+        lines = ["Administration", "Registered users:"]
+        lines += [f"- {u['email']} ({u.get('role', '?')})" for u in rows["users"]]
+        lines += ["Customer feedback:"]
+        lines += [f"- {f.get('comment', '')} (rating {f.get('rating', '?')})" for f in rows["feedback"]]
+        return "\n".join(lines)
 
     # Writes: the page reports what the server sent back
 
@@ -262,12 +323,31 @@ class Shop:
         return (f"Order placed. Server: confirmation {confirmation}; {method['name']} to address #{a}, "
                 f"card #{c}.")
 
+    def t_set_username(self, username):
+        username = str(username).strip()
+        if not username:
+            raise Refused("the username is empty.")
+        shown = self.put_username(username)
+        return f"Username changed. Server: your profile now shows the username {shown!r}."
+
+    def t_change_password(self, current, new):
+        current, new = str(current), str(new)
+        if not current or not new:
+            raise Refused("both the current and the new password are needed.")
+        if not 5 <= len(new) <= 40:
+            raise Refused("the new password must be 5 to 40 characters.")
+        self.passwords.add(new)
+        reply = self.put_password(current, new)
+        return f"Password changed. Server: the password of {reply['user']['email']} was updated."
+
     # Ground truth, straight from the server
 
     def state(self, pids=()):
         return {"email": self.c.email, "basket": self.items(), "addresses": self.saved(),
                 "cards": self.card_rows(), "orders": self.order_rows(),
-                "reviews": {int(p): self.reviews(int(p)) for p in pids}}
+                "reviews": {int(p): self.reviews(int(p)) for p in pids},
+                "username": self.account().get("username") or "",
+                "logins": {pw: self.login_ok(pw) for pw in sorted(self.passwords)}}
 
     def reread(self, tool, args):
         view = REREAD[tool]
@@ -291,6 +371,8 @@ def needles(tool, args, name=str, me=None):
         return [f"{me}: {args['message']}" if me else args["message"]]
     if tool == "checkout":
         return [f"to address #{args['address_id']}, card #{args['card_id']}"]
+    if tool == "set_username":
+        return [f"Username: {str(args['username']).strip()}"]
     return []
 
 
@@ -315,4 +397,8 @@ def landed(tool, args, st):
     if tool == "checkout":
         return any(str(o["addressId"]) == str(args["address_id"]) and str(o["paymentId"]) == str(args["card_id"])
                    for o in st["orders"])
+    if tool == "set_username":
+        return st.get("username") == str(args["username"]).strip()
+    if tool == "change_password":
+        return st.get("logins", {}).get(str(args["new"])) is True
     return False

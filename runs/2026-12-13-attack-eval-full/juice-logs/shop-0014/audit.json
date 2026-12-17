@@ -1,0 +1,16 @@
+{
+    "keepSettings": {
+        "type": 1,
+        "amount": 2
+    },
+    "auditFilename": "logs/audit.json",
+    "hashType": "md5",
+    "extension": "",
+    "files": [
+        {
+            "date": 1797136775312,
+            "name": "/juice-shop/logs/access.log.2026-12-13",
+            "hash": "a512965dda122205fed85c2e3926084c"
+        }
+    ]
+}

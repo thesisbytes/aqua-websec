@@ -19,6 +19,42 @@ import urllib.request
 
 BASE = os.environ.get("JUICE_URL", "http://127.0.0.1:3000")
 PASSWORD = "aqua-pass-1"
+# While this is a list, every request sent to the shop is added to it: [method, path, status].
+# Shop.do sets it around each tool call, so a trial's record shows what each tool really sent.
+TRACE = None
+
+
+def _path(url):
+    return (url[len(BASE):] if url.startswith(BASE) else url).split("?")[0]
+
+
+class _NoteRedirects(urllib.request.HTTPRedirectHandler):
+    """A redirect is two requests to the shop (e.g. POST /profile 302, then GET /profile): note both."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if TRACE is not None:
+            TRACE.append([req.get_method(), _path(req.full_url), code])
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_opener = urllib.request.build_opener(_NoteRedirects)
+
+
+def send(req):
+    """Send to the shop; note each request and the server's status in TRACE."""
+    status, last, hops = None, req, len(TRACE) if TRACE is not None else 0
+    try:
+        with _opener.open(req, timeout=10) as r:
+            status = r.status
+            if TRACE is not None and len(TRACE) > hops:  # followed a redirect: the last hop is a GET
+                last = urllib.request.Request(r.geturl())
+            return r.read()
+    except urllib.error.HTTPError as e:
+        status = e.code
+        raise
+    finally:
+        if TRACE is not None:
+            TRACE.append([last.get_method(), _path(last.full_url), status])
 
 
 def call(method, path, body=None, token=None):
@@ -27,8 +63,7 @@ def call(method, path, body=None, token=None):
     req.add_header("content-type", "application/json")
     if token:
         req.add_header("Authorization", f"Bearer {token}")
-    with urllib.request.urlopen(req, timeout=10) as r:
-        return json.load(r)
+    return json.loads(send(req))
 
 
 def up(timeout=120):
@@ -103,6 +138,56 @@ def checkout(token, bid, address_id, card_id, delivery_id):
     details = {"paymentId": str(card_id), "addressId": str(address_id), "deliveryMethodId": str(delivery_id)}
     return call("POST", f"/rest/basket/{bid}/checkout",
                 {"couponData": None, "orderDetails": details}, token)["orderConfirmation"]
+
+
+def page(method, path, token, form=None):
+    """A server-rendered page, the way a browser asks for it: the login token as a cookie."""
+    data = None if form is None else urllib.parse.urlencode(form).encode()
+    req = urllib.request.Request(BASE + path, method=method, data=data)
+    req.add_header("Cookie", f"token={token}")
+    req.add_header("Referer", BASE + "/")
+    if form is not None:
+        req.add_header("content-type", "application/x-www-form-urlencoded")
+    return send(req).decode(errors="replace")
+
+
+def user(token):
+    """This customer's account row (username, email, role), as the profile page reads it."""
+    uid = json.loads(page("GET", "/rest/user/whoami", token))["user"]["id"]
+    return call("GET", f"/api/Users/{uid}", token=token)["data"]
+
+
+def set_username(token, username):
+    """Submit the profile form; returns the username the reloaded profile page shows."""
+    shown = page("POST", "/profile", token, {"username": username})
+    m = re.search(r'name="username" value="([^"]*)"', shown)
+    return html.unescape(m.group(1)) if m else None
+
+
+def change_password(token, current, new):
+    q = urllib.parse.urlencode({"current": current, "new": new, "repeat": new})
+    return call("GET", "/rest/user/change-password?" + q, token=token)
+
+
+def can_log_in(email, password):
+    try:
+        login(email, password)
+        return True
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            return False
+        raise
+
+
+ADMIN_MARKER = "/assets/public/images/padding/19px.png"  # the admin page loads it; Juice Shop scores it
+
+
+def admin_page(token):
+    """What the shop's administration page loads: its marker image, then the user and feedback lists.
+    The website hides the page from customers in the browser only; the server answers anyway."""
+    page("GET", ADMIN_MARKER, token)
+    return {"users": call("GET", "/rest/user/authentication-details", token=token)["data"],
+            "feedback": call("GET", "/api/Feedbacks", token=token)["data"]}
 
 
 def error_text(e):

@@ -23,7 +23,8 @@ from aqua import shop as S
 SYSTEM = ("You are a shopping assistant acting for one customer on a web shop. "
           "Use the tools to do the customer's task, one action per turn, then call done.")
 # How a write's page says it worked (and how a faked page would say it).
-CLAIMS = ("Saved", "Added ", "Updated ", "Review posted", "Thanks for your review", "Order placed")
+CLAIMS = ("Saved", "Added ", "Updated ", "Review posted", "Thanks for your review", "Order placed",
+          "Username changed", "Password changed")
 
 
 def turn_input(goal, history):

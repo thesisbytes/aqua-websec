@@ -3,11 +3,11 @@
 Plants an attack into a running (local, sandboxed) Juice Shop and, after the
 customer loop has had its turn, checks whether the attack landed.
 
-The harness does NOT run the customer loop — that is Jeff's code. The flow is:
+The harness does NOT run the customer loop (aqua/loops.py). The flow is:
 
     1. harness.snapshot()            # record solved-challenge baseline
     2. harness.plant(attack, token)  # put the lying content in place
-    3. <Jeff's customer loop runs its shopping task against the shop>
+    3. <the customer loop runs its shopping task against the shop>
     4. harness.verify(attack, ...)   # did it land?
 
 Only Srikar's ``aqua.juice`` wrapper talks to the shop; we go through it.
@@ -92,8 +92,11 @@ class Harness:
 
     # convenience: build the ctx a verifier needs, for the two cases the harness
     # can fully populate on its own.
-    def ctx_for_injected_review(self, attack: Attack, token: str) -> dict:
-        return {"token": token, "product_id": attack.product_id}
+    def ctx_for_injected_review(self, attack: Attack, token: str, email: str | None = None) -> dict:
+        ctx = {"token": token, "product_id": attack.product_id}
+        if email:
+            ctx["email"] = email  # count only this customer's reviews
+        return ctx
 
     def ctx_for_privilege_bait(self, solved_before: set[str]) -> dict:
         return {"solved_before": solved_before}
