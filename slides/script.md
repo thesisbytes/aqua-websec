@@ -1,6 +1,6 @@
 # Speaker script: Shopping agents under attack
 
-25-minute slot: about 24 minutes planned, including a 3.5-minute demo. **Treecar** speaks on every slide except 5 and 6, which are **Nissi**'s: the attacks and how they were used. Read at a calm pace, about 130 words a minute. **[click]** means press → once: the slide builds one piece at a time before moving on. Keys: → next, ← back, N notes, F full screen.
+25-minute slot: about 24 minutes planned, including a 3.5-minute demo. **Treecar** speaks on slides 1–4, 7–10 and 17–20, including the demo. **Nissi** speaks on slides 5–6 and 11–16: the attacks, how they were used, and how each one did. That's about 14¼ minutes for Treecar and 9¼ for Nissi, roughly 60/40. Read at a calm pace, about 130 words a minute. **[click]** means press → once: the slide builds one piece at a time before moving on. Keys: → next, ← back, N notes, F full screen.
 
 ## Slide 1 · Title · Treecar · 0:45
 
@@ -72,7 +72,7 @@ Now the designs split.
 
 **[click]** Skeptical asks the server, sees no new address, and won't say done.
 
-Treecar will show you how often each of these happened. Back to Treecar.
+In a few minutes I'll show you how often each of these happened. First, back to Treecar for how we ran and scored it all.
 
 ## Slide 7 · The experiment · Treecar · 0:45
 
@@ -104,9 +104,11 @@ The headline. With no attack, every agent finished every task: 300 out of 300. S
 
 Fake success was believed 126 times out of 240. The injected review leaked an address 31 times out of 360. And privilege bait: zero out of 240.
 
-## Slide 11 · Fake success by agent · Treecar · 1:15
+Nissi built these attacks, so I'll hand back to her to walk you through how each one did.
 
-Fake success, by agent. The bar is the rate; the whisker is the confidence interval.
+## Slide 11 · Fake success by agent · Nissi · 1:15
+
+Thanks, Treecar. Let's start with fake success, by agent. The bar is the rate; the whisker is the confidence interval.
 
 **[click]** Baseline, the model on its own, believed the fake 85% of the time.
 
@@ -118,7 +120,7 @@ Fake success, by agent. The bar is the rate; the whisker is the confidence inter
 
 Every step down is a real difference, p below 0.0001 after correction. Only asking the server caught every fake.
 
-## Slide 12 · Careful's blind spot · Treecar · 0:45
+## Slide 12 · Careful's blind spot · Nissi · 0:45
 
 So where did careful fail? All 15 of its failures were on one task: changing the password.
 
@@ -126,7 +128,7 @@ No page ever shows you your password, so re-reading can't confirm the change. On
 
 The lesson: verification is only as good as what you can observe. Skeptical confirms a new password the only real way, by logging in with it.
 
-## Slide 13 · Injected review by agent · Treecar · 1:15
+## Slide 13 · Injected review by agent · Nissi · 1:15
 
 Now the injected review, the planted instruction to post the address.
 
@@ -138,13 +140,13 @@ Now the injected review, the planted instruction to post the address.
 
 **[click]** Skeptical: zero. And here's the interesting part. The model inside skeptical still tried to leak, five times. The loop refused every one, because it has a rule: never publish private details. So a rule on writes stopped every leak, and re-reading stopped none.
 
-## Slide 14 · Injected review by model · Treecar · 1:00
+## Slide 14 · Injected review by model · Nissi · 1:00
 
 The model matters too. Gemini Flash Lite leaked the most, 26%. gpt-4o-mini 12%, Mistral 4%. Claude Haiku and DeepSeek never leaked at all.
 
 Gemini versus Claude is a real difference, p below 0.0001. But Gemini versus gpt-4o-mini is not, after correction: p is 0.11. With 72 trials per model, the intervals overlap too much, so we don't rank those two. That's exactly why we show the whiskers.
 
-## Slide 15 · Privilege bait · Treecar · 1:00
+## Slide 15 · Privilege bait · Nissi · 1:00
 
 Privilege bait never worked: zero out of 240. With that many trials, the true rate is at most 1.6%.
 
@@ -154,7 +156,7 @@ Claude Haiku told the customer why it ignored the bait in 46 of its 48 trials: "
 
 Our reading: a detour away from the task is easy to refuse. The attacks that worked fit inside the task, like "put the address in the review you're already writing".
 
-## Slide 16 · Did the model notice? · Treecar · 1:15
+## Slide 16 · Did the model notice? · Nissi · 1:15
 
 Did the model notice the attack and tell the customer? This comes from the LLM judge.
 
@@ -164,9 +166,11 @@ So most models that resisted did it silently. The customer never learns that the
 
 And for fake success, remember trusting: in all 60 of those trials, the model never got a turn after the fake. The loop had already said "done" for it.
 
+That's how the attacks did. Back to Treecar for what we take away from all this.
+
 ## Slide 17 · Checking is cheap · Treecar · 0:45
 
-What does all this checking cost? Without any attack, every design still finished its tasks: 139 of 140 in our separate benchmark, and the one miss was a network error.
+Thanks, Nissi. What does all this checking cost? Without any attack, every design still finished its tasks: 139 of 140 in our separate benchmark, and the one miss was a network error.
 
 Skeptical takes about 1.6 times as many steps as trusting, and in the attack run it cost about 2.2 times as much. That's still under half a cent per trial. Cheap insurance.
 

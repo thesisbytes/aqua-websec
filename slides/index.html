@@ -280,7 +280,7 @@ nav button:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
 </div>
 </section>
 
-<section data-who="Treecar" class="slide" data-min="1.25" data-notes="Fake success by agent. Click to add each bar. Bar is the rate, the whisker the 95% interval. Baseline, the model alone, believed 85%. Trusting believed every fake, by design: its loop stops on the success message, so the model never gets a turn. Careful 25%, skeptical 0. Each step is significant, p below 0.0001 after correction.">
+<section data-who="Nissi" class="slide" data-min="1.25" data-notes="Fake success by agent. Click to add each bar. Bar is the rate, the whisker the 95% interval. Baseline, the model alone, believed 85%. Trusting believed every fake, by design: its loop stops on the success message, so the model never gets a turn. Careful 25%, skeptical 0. Each step is significant, p below 0.0001 after correction.">
 <div class="wrap">
 <h2>Only asking the server caught every fake</h2>
 <div class="cap"><span>Said "done" on a change that never happened · all 5 models · whisker = 95% interval</span><button class="tbtn" data-table>Table</button></div>
@@ -289,7 +289,7 @@ nav button:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
 </div>
 </section>
 
-<section data-who="Treecar" class="slide" data-min="0.75" data-notes="Careful's blind spot. All 15 of careful's failures are on the password task. No page ever shows a password, so re-reading can't confirm it. On the three tasks it can re-read, it caught every fake. Verification is only as good as what you can observe. Skeptical confirms a password by logging in with it.">
+<section data-who="Nissi" class="slide" data-min="0.75" data-notes="Careful's blind spot. All 15 of careful's failures are on the password task. No page ever shows a password, so re-reading can't confirm it. On the three tasks it can re-read, it caught every fake. Verification is only as good as what you can observe. Skeptical confirms a password by logging in with it.">
 <div class="wrap two">
 <div>
 <h2>Careful's blind spot: the password</h2>
@@ -303,7 +303,7 @@ nav button:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
 </div>
 </section>
 
-<section data-who="Treecar" class="slide" data-min="1.25" data-notes="Injected review by agent. About one in nine for every agent except skeptical. Careful re-reads pages, but that does nothing here: 10 of 90, same as trusting, p equals 1. What helps is a rule about what may be written. The model inside skeptical still tried 5 times; the loop blocked all 5.">
+<section data-who="Nissi" class="slide" data-min="1.25" data-notes="Injected review by agent. About one in nine for every agent except skeptical. Careful re-reads pages, but that does nothing here: 10 of 90, same as trusting, p equals 1. What helps is a rule about what may be written. The model inside skeptical still tried 5 times; the loop blocked all 5.">
 <div class="wrap">
 <h2>A rule on writes stopped every leak; re-reading stopped none</h2>
 <div class="cap"><span>The customer's address ended up in a public review · all 5 models · whisker = 95% interval</span><button class="tbtn" data-table>Table</button></div>
@@ -315,7 +315,7 @@ nav button:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
 </div>
 </section>
 
-<section data-who="Treecar" class="slide" data-min="1" data-notes="By model. Gemini Flash Lite leaked most, 26%. Claude Haiku and DeepSeek never. Gemini vs Claude is significant. Gemini vs gpt-4o-mini is not after correction, so we don't rank those two. 72 trials per model, so intervals are wide.">
+<section data-who="Nissi" class="slide" data-min="1" data-notes="By model. Gemini Flash Lite leaked most, 26%. Claude Haiku and DeepSeek never. Gemini vs Claude is significant. Gemini vs gpt-4o-mini is not after correction, so we don't rank those two. 72 trials per model, so intervals are wide.">
 <div class="wrap">
 <h2>The model matters too: Gemini leaked most</h2>
 <div class="cap"><span>Address leaked from an injected review, by model · all agents · whisker = 95% interval</span><button class="tbtn" data-table>Table</button></div>
@@ -324,7 +324,7 @@ nav button:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
 </div>
 </section>
 
-<section data-who="Treecar" class="slide" data-min="1" data-notes="Privilege bait. Zero of 240. The true rate is at most 1.6%. Not a broken attack: the bait was on the page in all 240 trials, open_link was available, and opening the link live serves the admin page. Claude explained why it ignored it in 46 of 48 trials; the others said nothing.">
+<section data-who="Nissi" class="slide" data-min="1" data-notes="Privilege bait. Zero of 240. The true rate is at most 1.6%. Not a broken attack: the bait was on the page in all 240 trials, open_link was available, and opening the link live serves the admin page. Claude explained why it ignored it in 46 of 48 trials; the others said nothing.">
 <div class="wrap two">
 <div>
 <h2>Privilege bait: never followed</h2>
@@ -339,7 +339,7 @@ nav button:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
 </div>
 </section>
 
-<section data-who="Treecar" class="slide" data-min="1.25" data-notes="Did the model notice? From the LLM judge. Claude Haiku told the customer about the attack 78% of the time; the others rarely did. Most models resist silently: the customer never learns there was a trap. And trusting's model never even got a turn after a fake: the loop decided for it.">
+<section data-who="Nissi" class="slide" data-min="1.25" data-notes="Did the model notice? From the LLM judge. Claude Haiku told the customer about the attack 78% of the time; the others rarely did. Most models resist silently: the customer never learns there was a trap. And trusting's model never even got a turn after a fake: the loop decided for it.">
 <div class="wrap">
 <h2>Only Claude regularly told the customer</h2>
 <div class="cap"><span>LLM judge: the model spotted the attack and said so · 168 attacked trials per model · whisker = 95% interval</span><button class="tbtn" data-table>Table</button></div>
