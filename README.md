@@ -99,11 +99,25 @@ python -m unittest                                   # tests; live ones skip wit
 
 ```bash
 python -m aqua.evaluate --models openai --repeats 1                 # one model: 76 trials, ~$0.05-0.16, ~11 min
-python -m aqua.evaluate --models all --repeats 3 --workers 16       # full: 1140 trials, ~$2, ~10-15 min
+python -m aqua.evaluate --models all --repeats 3 --workers 16       # full: 1140 trials, ~$1.20, ~15 min
 python -m aqua.evaluate --models openai,anthropic --agents careful --conditions IR-01,clean-review
 python -m aqua.evaluate report runs/<run>                           # rewrite the report
-python -m aqua.judge runs/<run>                                     # LLM judge on the saved transcripts; prints what it cost
+python -m aqua.judge runs/<run>                                     # LLM judge on the saved transcripts; ~$2.40 for the full run
+python -m aqua.stats runs/<run>                                     # confidence intervals and significance tests: stats.md, stats.json
 ```
+
+The full run is `runs/2026-12-13-attack-eval-full-parallel/`: 1140 trials in 15.4 minutes for $1.16 with 16 workers, then the judge for $2.36. Its `stats.md` gives every rate a Wilson 95% interval and tests each claim we make with a two-sided Fisher exact test, Holm-corrected across the family (standard library only, checked against R in `tests/test_stats.py`).
+
+### Demo and slides
+
+```bash
+python -m aqua.demo                                   # all scenes, replayed from the full run: free, offline
+python -m aqua.demo --scene fake-success --speed 0.7  # one scene, slower for talking over
+python -m aqua.demo --scene fake-success --live       # run the two trials now on the shop at port 3000 (~$0.01)
+python slides/build.py                                # rebuild slides/index.html from the run's numbers
+```
+
+The demo puts two agents side by side on the same attack (fake success: trusting vs skeptical; injected review: baseline vs skeptical; privilege bait: baseline vs careful), steps through what the model called, what the page said and which requests reached Juice Shop, then shows the server's verdict, and ends with animated result bars. `--live` falls back to the replay if the shop or OpenRouter fails. It needs `rich`, which comes with Strands. The slides are one HTML file: arrow keys to move, N for speaker notes with a 25-minute time plan, F for full screen; `slides/build.py` fills in every number from the run folders.
 
 `--workers N` runs trials in parallel: it starts N more copies of the same sandboxed shop (`docker compose -p aqua-wNN`, ports 3101 and up), gives each worker process its own shop, resets a shop with `docker restart` (which wipes its database and scoreboard), saves each shop's access log at the end, and removes the shops. Each shop takes about 150 MB. Without `--workers` everything runs one trial at a time on the shop at port 3000, about 2 hours for the full run.
 
